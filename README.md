@@ -4,7 +4,9 @@ An animated explainer of how a 56.4B-parameter model runs on an RTX 3090 with
 24 GB of VRAM and 61 GB of RAM. Pick any of the local Ollama models and the
 layout, the memory split and the per-token read update with it.
 
-Single file, no build step: `index.html` plus two bundled fonts and a favicon.
+Single file, no build step: `index.html` plus bundled IBM Plex fonts (Sans,
+Serif, Mono) and a favicon. The look is a light "field note" sheet: paper
+background, ink rules, teal for VRAM and burnt orange for RAM.
 
 **Live:** https://jacoblbagent.github.io/qwen4-24gb/
 **Local:** http://localhost:5229/
