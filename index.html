@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>How qwen4:35b-a3b runs on a 24 GB card</title>
+<meta name="description" content="How a 56B-parameter local model runs on a 24 GB card: 4-bit weights, a mixture-of-experts that reads 8 of 256 experts per token, hybrid recurrent layers, and a layer-by-layer split between VRAM and RAM. Pick any of the local Ollama models.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{
+  font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-stretch:100%;
+  font-display:swap;src:url('assets/fonts/instrument-sans-latin.woff2') format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-stretch:100%;
+  font-display:swap;src:url('assets/fonts/instrument-sans-latin-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1b2129; --line:#242a31; --line2:#2f3944;
+  --ink:#e6edf3; --muted:#8b949e; --dim:#5c6672;
+  --gpu:#58a6ff; --gpu-fill:#1d4a78; --ram:#e3b341; --ram-fill:#3c2c10;
+  --good:#3fb950; --bad:#f85149;
+  --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  --sans:'Instrument Sans','Segoe UI',Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;
+  height:100vh;overflow:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
+}
+::selection{background:#1f6feb55}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gpu);outline-offset:2px}
+.mono{font-family:var(--mono)}
+
+.app{display:flex;flex-direction:column;width:100vw;height:100vh}
+
+/* header */
+.top{flex:0 0 auto;display:flex;align-items:baseline;gap:14px;padding:11px 22px 10px;border-bottom:1px solid var(--line)}
+.top h1{font-size:16.5px;font-weight:650;margin:0;letter-spacing:-.015em;white-space:nowrap}
+.top .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sys{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap}
+
+/* two columns */
+.main{flex:1;min-height:0;display:grid;grid-template-columns:322px minmax(0,1fr)}
+.side{min-height:0;border-right:1px solid var(--line);padding:12px 16px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.side-title{font-size:10.5px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+.side-title:first-child{margin-top:0}
+
+/* model picker */
+.models{display:flex;flex-direction:column;gap:3px}
+.model{display:flex;flex-direction:column;gap:1px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px 8px 6px;line-height:1.25}
+.model:hover{background:var(--panel)}
+.model[aria-selected="true"]{background:#121c27;border-color:#2b4a6b}
+.model .m-top{display:flex;align-items:baseline;gap:8px;width:100%}
+.model .m-name{font-family:var(--mono);font-size:12px;color:var(--ink);white-space:nowrap}
+.model .m-size{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}
+.model .m-sub{font-size:10.5px;color:var(--muted);white-space:nowrap}
+.model[aria-selected="true"] .m-name{color:#fff}
+.model[aria-selected="true"] .m-sub{color:#9fb6cc}
+
+/* facts */
+.facts{margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:2px 8px;font-size:11.5px}
+.facts dt{color:var(--dim);white-space:nowrap}
+.facts dd{margin:0;font-family:var(--mono);font-size:11px;color:var(--ink);line-height:1.45}
+
+/* why */
+.why{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.why li{font-size:11.5px;color:var(--muted);line-height:1.42}
+.why b{display:block;color:var(--ink);font-weight:650;font-size:11.5px}
+
+/* stage */
+.stage{min-width:0;min-height:0;display:flex;flex-direction:column;padding:10px 22px 8px}
+#scene{width:100%;height:100%;min-height:0;flex:1 1 auto;display:block}
+#scene text{font-family:var(--sans);fill:var(--ink)}
+#scene .sec{font-size:11px;letter-spacing:.09em;fill:var(--dim);font-weight:650}
+#scene .cap{font-size:11.5px;fill:var(--muted)}
+#scene .cap .lbl{font-weight:650}
+#scene .lbl.gpu{fill:var(--gpu)}
+#scene .lbl.ram{fill:var(--ram)}
+#scene .tank{font-size:12px;fill:#eef5ff;font-weight:650}
+#scene .tank.ram{fill:#fff3d6}
+#scene .tnum{font-size:10px;fill:#8fa8bf;font-family:var(--mono)}
+#scene .tile.on rect{stroke:#f4f8fc;stroke-width:2.2}
+#scene .tile.on .tnum{fill:#fff}
+#scene .expert{fill:#1e2735;transition:fill .12s linear}
+#scene .expert.sel{fill:#58a6ff}
+#scene .expert.lit{fill:#3d6fa5}
+#scene .big{font-size:19px;font-weight:650;letter-spacing:-.01em}
+#scene .p{font-size:12.5px;fill:var(--muted)}
+#scene .stat{font-size:12.5px;fill:var(--gpu);font-weight:650}
+#scene .stat.ram{fill:var(--ram)}
+#scene .boxt{font-size:12.5px;fill:var(--ink);font-weight:650}
+#scene .boxs{font-size:10.5px;fill:var(--muted)}
+#scene .arrow{stroke:#3a4758;stroke-width:1.5;fill:none}
+#scene .zone{fill:#0f141b;stroke:#202933;stroke-width:1}
+#scene .sep{stroke:var(--line);stroke-width:1}
+#scene .kv{font-size:11.5px;fill:var(--dim)}
+
+.legend{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding-top:8px;font-size:11px;color:var(--muted)}
+.legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend .sw-gpu{background:#2c6aa8;border:1px solid var(--gpu)}
+.legend .sw-ram{background:#5a4416;border:1px solid var(--ram)}
+.legend .sw-tok{background:#e6edf3;border-radius:50%}
+.legend .src{margin-left:auto;color:var(--dim);text-align:right}
+
+/* phone */
+@media (max-width:900px){
+  html,body{height:auto}
+  body{overflow:auto;height:auto}
+  .app{height:auto;min-height:100vh}
+  .top{flex-wrap:wrap;gap:2px 12px;padding:10px 14px}
+  .top h1{font-size:15px;white-space:normal}
+  .top .sub{white-space:normal}
+  .top .sys{margin-left:0;white-space:normal}
+  .main{display:block}
+  .side{border-right:0;border-bottom:1px solid var(--line);overflow:visible;padding:10px 14px}
+  .models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .model{min-width:0;overflow:hidden}
+  .model .m-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .model .m-sub{overflow:hidden;text-overflow:ellipsis}
+  .stage{padding:10px 12px 14px}
+  #scene{height:auto}
+  .legend .src{margin-left:0;text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  #scene .expert{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 id="h1">How qwen4:35b-a3b runs on a 24 GB card</h1>
+    <p class="sub" id="sub"></p>
+    <p class="sys">RTX 3090 &middot; 24 GB VRAM &middot; 61 GB RAM &middot; ollama 0.40.22</p>
+  </header>
+
+  <main class="main">
+    <aside class="side">
+      <div class="side-title">Your local models <span id="mcount"></span></div>
+      <div class="models" id="models" role="tablist" aria-label="Local Ollama models"></div>
+      <div class="side-title">The model</div>
+      <dl class="facts" id="facts"></dl>
+      <div class="side-title">Why it fits</div>
+      <ol class="why" id="why"></ol>
+    </aside>
+
+    <section class="stage">
+      <svg id="scene" viewBox="0 0 1060 780" preserveAspectRatio="xMidYMin meet" role="img"
+           aria-label="How the selected local model is laid out across 24 GB of VRAM and 61 GB of RAM, and what one token reads per block."></svg>
+      <div class="legend">
+        <span><i class="sw sw-gpu"></i>weights in VRAM</span>
+        <span><i class="sw sw-ram"></i>weights in RAM</span>
+        <span><i class="sw sw-tok"></i>token, block by block</span>
+        <span class="src" id="src"></span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+'use strict';
+/* ---------------------------------------------------------------- data
+   Sizes, block counts, expert counts and context lengths come from
+   `ollama show` / `/api/tags` on this machine (29 Dec 2026). The qwen4
+   split is measured from the running load (`ollama ps`: 20.85 GB in
+   VRAM, 34.99 GB loaded, 65,536-token context). The other splits are
+   modeled with the same layer rule: 24 GB x 0.94 usable for weights. */
+const MODELS = [
+  {
+    key: 'qwen4', name: 'qwen4:35b-a3b', family: 'Qwen4', arch: 'qwen4exp', kind: 'moe',
+    params: 56.4, active: 3.0, blocks: 41, recurrent: 30, fullAttn: 11,
+    experts: 256, topK: 8, shared: 1, ffn: 0,
+    quant: 'Q4_K_M', weightsGB: 36.08, projectorGB: 0.90, sizeGB: 36.98,
+    ctx: '1,048,576 max &middot; 65,536 served', kvGB: 0.7,
+    measured: true, gpuGB: 20.85, gpuLabel: 'measured'
+  },
+  {
+    key: 'qwen36', name: 'qwen3.6:latest', family: 'Qwen3.6', arch: 'qwen35moe', kind: 'moe',
+    params: 36.0, active: 3.0, blocks: 40, recurrent: 30, fullAttn: 10,
+    experts: 256, topK: 8, shared: 1, ffn: 0,
+    quant: 'Q4_K_M', weightsGB: 23.94, projectorGB: 0, sizeGB: 23.94,
+    ctx: '262,144 max', kvGB: 0,
+  },
+  {
+    key: 'qwen3627', name: 'qwen3.6-27b:latest', family: 'Qwen3.6', arch: 'qwen35', kind: 'dense',
+    params: 27.8, active: 27.8, blocks: 64, recurrent: 48, fullAttn: 16,
+    experts: 0, topK: 0, shared: 0, ffn: 17408,
+    quant: 'Q4_K_M', weightsGB: 17.42, projectorGB: 0, sizeGB: 17.42,
+    ctx: '262,144 max', kvGB: 0,
+  },
+  {
+    key: 'qwen314', name: 'qwen3-14b:latest', family: 'Qwen3', arch: 'qwen3', kind: 'dense',
+    params: 14.8, active: 14.8, blocks: 40, recurrent: 0, fullAttn: 40,
+    experts: 0, topK: 0, shared: 0, ffn: 17408,
+    quant: 'Q4_K_M', weightsGB: 9.28, projectorGB: 0, sizeGB: 9.28,
+    ctx: '40,960 max', kvGB: 0,
+  },
+  {
+    key: 'llama32', name: 'llama3.2:3b', family: 'Llama 3.2', arch: 'llama', kind: 'dense',
+    params: 3.2, active: 3.2, blocks: 28, recurrent: 0, fullAttn: 28,
+    experts: 0, topK: 0, shared: 0, ffn: 8192,
+    quant: 'Q4_K_M', weightsGB: 2.02, projectorGB: 0, sizeGB: 2.02,
+    ctx: '131,072 max', kvGB: 0,
+  }
+];
+
+const SYS = { vram: 24, ram: 61, usable: 0.94 };  // GB
+const W = 1060;
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------------------------------------------------------------- helpers */
+const $ = (id) => document.getElementById(id);
+const f = (n, d) => Number(n).toFixed(d == null ? 1 : d);
+const pct = (x) => (x * 100).toFixed(1) + '%';
+const esc = (s) => String(s);
+
+function rng(seed){
+  let s = seed >>> 0;
+  return function(){ s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function stats(m){
+  const gpuGB = m.measured ? m.gpuGB : Math.min(m.weightsGB, SYS.vram * SYS.usable);
+  let gpuBlocks = Math.round(m.blocks * gpuGB / m.weightsGB);
+  gpuBlocks = Math.max(0, Math.min(m.blocks, gpuBlocks));
+  const cpuBlocks = m.blocks - gpuBlocks;
+  const cpuGB = Math.max(0, m.weightsGB - gpuGB);
+  const perGB = m.weightsGB / m.params;        // GB per billion parameters
+  const readGB = m.active * perGB;             // weights read per token
+  const readGpu = readGB * (gpuGB / m.weightsGB);
+  const readRam = readGB - readGpu;
+  return { gpuGB, gpuBlocks, cpuBlocks, cpuGB, readGB, readGpu, readRam,
+           readShare: readGB / m.weightsGB, gpuShare: gpuGB / m.weightsGB };
+}
+
+/* ---------------------------------------------------------------- state */
+const state = { mi: 0, block: 12, token: 0, acc: 0, last: 0, raf: 0, gridBlock: -1, gridToken: -1, gpuBlocks: 0, blocks: 0 };
+
+/* ---------------------------------------------------------------- sidebar */
+function renderModels(){
+  const box = $('models');
+  box.innerHTML = MODELS.map((m, i) => {
+    const sel = i === state.mi;
+    const tag = m.kind === 'moe'
+      ? `MoE &middot; ${f(m.params,1)}B &middot; ${f(m.active,1)}B active`
+      : `dense &middot; ${f(m.params,1)}B`;
+    return `<button class="model" role="tab" aria-selected="${sel}" data-mi="${i}" tabindex="${sel ? 0 : -1}">
+      <span class="m-top"><span class="m-name">${esc(m.name)}</span><span class="m-size">${f(m.sizeGB,2)} GB</span></span>
+      <span class="m-sub">${tag}</span>
+    </button>`;
+  }).join('');
+  $('mcount').textContent = '';
+  box.querySelectorAll('.model').forEach(b => {
+    b.addEventListener('click', () => setModel(+b.dataset.mi));
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+        e.preventDefault();
+        const d = e.key === 'ArrowDown' ? 1 : -1;
+        setModel((state.mi + d + MODELS.length) % MODELS.length);
+        const next = box.querySelector('.model[aria-selected="true"]');
+        if (next) next.focus();
+      }
+    });
+  });
+}
+
+function renderFacts(m, s){
+  const rows = [];
+  rows.push(['Parameters', `${f(m.params,1)}B${m.kind === 'moe' ? ' &middot; ' + f(m.active,1) + 'B active' : ' &middot; all active'} `]);
+  rows.push(['Architecture', `${m.family} &middot; ${m.blocks} blocks` + (m.recurrent ? ` &middot; ${m.recurrent} recurrent + ${m.fullAttn} attention` : ' &middot; attention')]);
+  if (m.kind === 'moe') rows.push(['Experts', `${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared`]);
+  rows.push(['Quantization', m.quant]);
+  rows.push(['Weights', `${f(m.weightsGB,2)} GB` + (m.projectorGB ? ` + ${f(m.projectorGB,2)} GB vision` : '')]);
+  rows.push(['Context', m.ctx]);
+  rows.push(['In VRAM', `${m.measured ? '' : '&asymp; '}${f(s.gpuGB,2)} GB &middot; ${s.gpuBlocks} of ${m.blocks} blocks`]);
+  rows.push(['In RAM', s.cpuBlocks ? `${f(s.cpuGB,1)} GB &middot; ${s.cpuBlocks} blocks` : '0 GB']);
+  rows.push(['Read per token', `${f(s.readGB,2)} GB &middot; ${pct(s.readShare)}`]);
+  $('facts').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+function renderWhy(m, s){
+  const items = [];
+  items.push(['4-bit weights',
+    `Q4_K_M packs each weight into about 4.5 bits. ${f(m.params,1)}B parameters take ${f(m.weightsGB,2)} GB instead of ${f(m.params * 2,0)} GB at fp16.`]);
+  if (m.kind === 'moe'){
+    items.push(['Sparse experts',
+      `Every block holds ${m.experts} routed experts. A token is routed to ${m.topK} of them plus ${m.shared} shared expert: about ${f(m.active,1)}B parameters active per token, not ${f(m.params,1)}B.`]);
+  } else {
+    items.push(['Dense: no router',
+      `Every token runs every weight. The whole ${f(m.weightsGB,2)} GB is read for each token.`]);
+  }
+  if (m.recurrent){
+    items.push(['Hybrid layers',
+      `${m.recurrent} of ${m.blocks} blocks are recurrent: they keep a fixed-size state and no KV cache. Only ${m.fullAttn} attention blocks grow a KV cache.` + (m.kvGB ? ` At 65,536 tokens that is about ${f(m.kvGB,1)} GB.` : '')]);
+  } else {
+    items.push(['Attention layers',
+      `All ${m.blocks} blocks are standard attention, so the KV cache grows with the context.`]);
+  }
+  if (s.cpuBlocks > 0){
+    const ready = m.measured ? '' : 'About ';
+    items.push(['Layer split',
+      `${ready}${f(s.gpuGB,2)} GB of weights fit in VRAM (${s.gpuBlocks} blocks). The other ${f(s.cpuGB,1)} GB stay in RAM (${s.cpuBlocks} blocks). Per token the model reads ${f(s.readGB,2)} GB, of which ${f(s.readGpu,2)} GB comes from the GPU and ${f(s.readRam,2)} GB from RAM.`]);
+  } else {
+    items.push(['Fits with room',
+      `All ${s.gpuBlocks} blocks (${f(s.gpuGB,2)} GB) fit in the 24 GB card. ${s.gpuBlocks === m.blocks ? 'Nothing is offloaded to RAM.' : ''}`]);
+  }
+  $('why').innerHTML = items.map(([h, t]) => `<li><b>${h}</b>${t}</li>`).join('');
+}
+
+/* ---------------------------------------------------------------- scene */
+function tileRow(x0, wTotal, n, opts){
+  // one rect per block, spaced inside [x0, x0+wTotal]. Thin fills fall back to one bar.
+  const y = opts.y, h = opts.h, rx = opts.rx == null ? 2 : opts.rx;
+  if (n <= 0 || wTotal <= 0) return '';
+  const slot = wTotal / n;
+  if (slot < 4.6){
+    return `<rect x="${f(x0)}" y="${y}" width="${f(wTotal)}" height="${h}" rx="${rx}" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="1"/>`;
+  }
+  let out = '';
+  for (let i = 0; i < n; i++){
+    out += `<rect x="${f(x0 + i * slot + 1.1)}" y="${y}" width="${f(slot - 2.2)}" height="${h}" rx="${rx}" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="1" stroke-opacity=".75"/>`;
+  }
+  return out;
+}
+
+function sceneA(m, s){
+  const gpuFrac = Math.min(1, s.gpuGB / SYS.vram);
+  const ramFrac = Math.min(1, s.cpuGB / SYS.ram);
+  const gpuFillW = W * gpuFrac;
+  const ramFillW = W * ramFrac;
+  const gpuTiles = tileRow(0, gpuFillW, s.gpuBlocks, { y: 58, h: 42, rx: 2, fill: 'url(#gfill)', stroke: '#3d7ec4' });
+  const ramTiles = tileRow(0, ramFillW, s.cpuBlocks, { y: 140, h: 42, rx: 2, fill: 'url(#rfill)', stroke: '#a07a24' });
+  const gpuUsed = s.gpuBlocks ? `${f(s.gpuGB,2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} blocks` : 'nothing';
+  const ramUsed = s.cpuBlocks ? `${f(s.cpuGB,2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} blocks` : 'nothing offloaded &middot; the whole model fits in VRAM';
+  const kv = m.kind === 'moe' && m.kvGB
+    ? `KV cache ${f(m.kvGB,1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention blocks cache keys and values`
+    : m.recurrent
+      ? `KV cache only on the ${m.fullAttn} attention blocks; the ${m.recurrent} recurrent blocks keep a fixed state`
+      : `KV cache on all ${m.fullAttn} attention blocks`;
+
+  return `<g>
+    <text x="0" y="15" class="sec">WEIGHTS IN MEMORY</text>
+    <text x="${W}" y="15" class="sec" text-anchor="end">${m.measured ? 'qwen4 split measured from ollama ps' : 'layer split modeled, same rule'}</text>
+
+    <text x="0" y="48" class="cap"><tspan class="lbl gpu">GPU</tspan><tspan> &middot; RTX 3090 &middot; 24 GB VRAM</tspan></text>
+    <text x="${W}" y="48" class="cap" text-anchor="end">${gpuUsed}</text>
+    <rect x="0" y="56" width="${W}" height="46" rx="6" fill="#0e141b" stroke="#263140"/>
+    ${gpuTiles}
+    ${gpuFillW > 150 ? `<text x="13" y="84" class="tank">${f(s.gpuGB,2)} GB of weights</text>` : ''}
+
+    <text x="0" y="133" class="cap"><tspan class="lbl ram">CPU</tspan><tspan> &middot; 61 GB RAM</tspan></text>
+    <text x="${W}" y="133" class="cap" text-anchor="end">${ramUsed}</text>
+    <rect x="0" y="138" width="${W}" height="46" rx="6" fill="#0e141b" stroke="#263140"/>
+    ${ramTiles}
+    ${s.cpuBlocks === 0 ? `<text x="14" y="166" class="cap">the whole model fits in the 24 GB card, so nothing lives in RAM</text>` : (ramFillW > 150 ? `<text x="13" y="166" class="tank">${f(s.cpuGB,2)} GB of weights</text>` : '')}
+
+    <text x="0" y="208" class="kv">${kv}</text>
+  </g>`;
+}
+
+function sceneB(m, s){
+  const N = m.blocks;
+  const gap = 3;
+  const tw = (W - gap * (N - 1)) / N;
+  const y0 = 270, th = 56;
+  let tiles = '';
+  for (let i = 0; i < N; i++){
+    const x = i * (tw + gap);
+    const inGpu = i < s.gpuBlocks;
+    const label = (tw >= 15 || i % 8 === 0) ? `<text x="${f(x + tw / 2)}" y="${y0 + th / 2 + 3.5}" text-anchor="middle" class="tnum">${i}</text>` : '';
+    tiles += `<g class="tile" data-i="${i}">` +
+      `<rect x="${f(x)}" y="${y0}" width="${f(tw)}" height="${th}" rx="4" fill="${inGpu ? '#17334f' : '#3c2c10'}" stroke="${inGpu ? '#2f6aa6' : '#8a6a1c'}" stroke-width="1"/>` +
+      label + `</g>`;
+  }
+  const kind = m.kind === 'moe' ? `${m.experts} experts, top ${m.topK} + ${m.shared} shared` : `dense FFN, ${m.ffn.toLocaleString('en-US')} wide`;
+  const read = `${f(s.readGB,2)} GB read per token = ${pct(s.readShare)} of ${f(m.weightsGB,2)} GB` +
+    (s.cpuBlocks ? ` &middot; ${f(s.readGpu,2)} GB VRAM + ${f(s.readRam,2)} GB RAM` : ' &middot; all from VRAM');
+
+  return `<g>
+    <text x="0" y="246" class="sec">ONE TOKEN, BLOCK BY BLOCK</text>
+    <text x="${W}" y="246" class="sec" text-anchor="end">${m.blocks} blocks &middot; ${s.gpuBlocks} in VRAM &middot; ${s.cpuBlocks} in RAM</text>
+
+    ${tiles}
+    <g id="tok" transform="translate(0 256)">
+      <circle r="11" fill="#e6edf3" opacity=".10"/>
+      <circle r="5" fill="#f4f8fc"/>
+      <path d="M-4.5 4 L4.5 4 L0 11 Z" fill="#f4f8fc"/>
+    </g>
+
+    <text id="bhead" x="0" y="360" class="cap" style="font-size:13px;fill:var(--ink)"></text>
+    <text id="bmeta" x="${W}" y="360" class="cap" text-anchor="end"></text>
+
+    <rect x="0" y="374" width="${W}" height="12" rx="3" fill="#161d26" stroke="#202933"/>
+    <rect id="readgpu" x="0" y="374" width="0" height="12" rx="3" fill="#2f6db0"/>
+    <rect id="readram" x="0" y="374" width="0" height="12" rx="3" fill="#a07a24"/>
+    <text x="0" y="406" class="cap">${read}</text>
+  </g>`;
+}
+
+function gridDots(m, s){
+  const cell = 9.4, x0 = 166, y0 = 486, r = 2.7;
+  let dots = '';
+  for (let i = 0; i < 256; i++){
+    const cx = x0 + (i % 16) * cell + 4.7;
+    const cy = y0 + Math.floor(i / 16) * cell + 4.7;
+    dots += `<circle class="expert" data-i="${i}" cx="${f(cx)}" cy="${f(cy)}" r="${r}"/>`;
+  }
+  return dots;
+}
+
+function sceneC(m, s){
+  const moe = m.kind === 'moe';
+  const x = 540;
+  const grid = gridDots(m, s);
+  let left, right;
+
+  if (moe){
+    left = `
+      <rect class="zone" x="0" y="500" width="118" height="72" rx="6"/>
+      <text x="59" y="529" text-anchor="middle" class="boxt">router</text>
+      <text x="59" y="546" text-anchor="middle" class="boxs">top-${m.topK} of ${m.experts}</text>
+
+      <path class="arrow" d="M118 536 H156" marker-end="url(#arr)"/>
+
+      <rect class="zone" x="160" y="480" width="160" height="160" rx="6"/>
+      <g id="expertGrid">${grid}</g>
+
+      <path class="arrow" d="M320 536 H352" marker-end="url(#arr)"/>
+
+      <rect class="zone" x="356" y="500" width="104" height="72" rx="6"/>
+      <text x="408" y="529" text-anchor="middle" class="boxt">weighted sum</text>
+      <text x="408" y="546" text-anchor="middle" class="boxs">router weight &times; expert</text>
+
+      <path class="arrow" d="M460 536 H490" marker-end="url(#arr)"/>
+      <text x="496" y="532" class="boxs">next</text>
+      <text x="496" y="546" class="boxs">block</text>`;
+
+    right = `
+      <text x="${x}" y="514" class="big">${m.topK} of ${m.experts} experts</text>
+      <text x="${x}" y="536" class="cap">routed per token &middot; plus ${m.shared} shared expert</text>
+      <text x="${x}" y="562" class="p">Each block scores all ${m.experts} experts, then</text>
+      <text x="${x}" y="580" class="p">reads only the top ${m.topK}. The other ${m.experts - m.topK} stay in</text>
+      <text x="${x}" y="598" class="p">memory, untouched.</text>
+      <text x="${x}" y="632" class="stat">${pct(m.topK / m.experts)} of the routed experts read per block</text>`;
+  } else {
+    left = `
+      <rect class="zone" x="0" y="500" width="118" height="72" rx="6"/>
+      <text x="59" y="529" text-anchor="middle" class="boxt">from attention</text>
+      <text x="59" y="546" text-anchor="middle" class="boxs">one token, ${f(m.params,1)}B active</text>
+
+      <path class="arrow" d="M118 536 H156" marker-end="url(#arr)"/>
+
+      <rect class="zone" x="160" y="480" width="160" height="160" rx="6"/>
+      <g id="expertGrid">${grid}</g>
+
+      <path class="arrow" d="M320 536 H352" marker-end="url(#arr)"/>
+
+      <rect class="zone" x="356" y="500" width="104" height="72" rx="6"/>
+      <text x="408" y="529" text-anchor="middle" class="boxt">all weights</text>
+      <text x="408" y="546" text-anchor="middle" class="boxs">no router</text>
+
+      <path class="arrow" d="M460 536 H490" marker-end="url(#arr)"/>
+      <text x="496" y="532" class="boxs">next</text>
+      <text x="496" y="546" class="boxs">block</text>`;
+
+    right = `
+      <text x="${x}" y="514" class="big">No router</text>
+      <text x="${x}" y="536" class="cap">dense FFN &middot; ${m.ffn.toLocaleString('en-US')} units wide</text>
+      <text x="${x}" y="562" class="p">A dense block sends every token through</text>
+      <text x="${x}" y="580" class="p">every weight. Nothing is skipped.</text>
+      <text x="${x}" y="598" class="p">All ${f(m.weightsGB,2)} GB is read for every token.</text>
+      <text x="${x}" y="632" class="stat">100% of the weights read per token</text>`;
+  }
+
+  return `<g>
+    <text x="0" y="450" class="sec">INSIDE ONE BLOCK &middot; ${moe ? 'MIXTURE OF EXPERTS' : 'DENSE'}</text>
+    ${left}
+    ${right}
+  </g>`;
+}
+
+function renderScene(m, s){
+  const svg = $('scene');
+  svg.innerHTML = `<defs>
+      <linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#245a92"/><stop offset="1" stop-color="#193c60"/></linearGradient>
+      <linearGradient id="rfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4416"/><stop offset="1" stop-color="#3b2d0e"/></linearGradient>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4d5a6b"/></marker>
+    </defs>` + sceneA(m, s) + sceneB(m, s) + sceneC(m, s);
+  state.gridBlock = -1;
+  state.gridToken = -1;
+}
+
+/* ---------------------------------------------------------------- animation */
+function tileCenterX(i){
+  const el = document.querySelector(`#scene .tile[data-i="${i}"] rect`);
+  if (!el) return 0;
+  return el.x.baseVal.value + el.width.baseVal.value / 2;
+}
+
+function setGrid(m, block, token){
+  const dots = document.querySelectorAll('#scene #expertGrid .expert');
+  if (!dots.length) return;
+  if (m.kind === 'moe'){
+    const r = rng(block * 2654435761 + token * 40503 + 17);
+    const set = new Set();
+    while (set.size < m.topK) set.add(Math.floor(r() * 256));
+    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('sel', set.has(i));
+  } else {
+    for (let i = 0; i < dots.length; i++) dots[i].classList.add('sel');
+  }
+  state.gridBlock = block; state.gridToken = token;
+}
+
+function paintBlock(m, s, i){
+  const N = m.blocks;
+  document.querySelectorAll('#scene .tile.on').forEach(el => el.classList.remove('on'));
+  const cur = document.querySelector(`#scene .tile[data-i="${i}"]`);
+  if (cur) cur.classList.add('on');
+  const tok = $('tok');
+  if (tok) tok.setAttribute('transform', `translate(${f(tileCenterX(i))} 256)`);
+
+  const inGpu = i < s.gpuBlocks;
+  const what = m.kind === 'moe' ? `${m.experts} experts &rarr; ${m.topK} routed + ${m.shared} shared` : `dense FFN, ${m.ffn.toLocaleString('en-US')} wide`;
+  $('bhead').innerHTML = `block ${i} of ${N} &middot; ${what} &middot; weights in ${inGpu ? 'VRAM' : 'RAM'}`;
+  $('bmeta').textContent = inGpu ? 'GPU' : 'CPU';
+
+  const pGpu = s.gpuBlocks ? Math.min(1, (i + 1) / s.gpuBlocks) : 0;
+  const pRam = s.cpuBlocks ? Math.max(0, (i + 1 - s.gpuBlocks) / s.cpuBlocks) : 0;
+  const wGpu = W * (s.readGpu * pGpu) / m.weightsGB;
+  const wRam = W * (s.readRam * pRam) / m.weightsGB;
+  const g = $('readgpu'), r = $('readram');
+  if (g) g.setAttribute('width', f(wGpu));
+  if (r){ r.setAttribute('x', f(wGpu)); r.setAttribute('width', f(wRam)); }
+
+  if (state.gridBlock !== i || state.gridToken !== state.token) setGrid(m, i, state.token);
+}
+
+function frame(now){
+  const m = MODELS[state.mi], s = stats(m);
+  if (!state.last) state.last = now;
+  let dt = now - state.last; state.last = now;
+  if (dt > 500) dt = 500;
+  const cur = state.block;
+  const dwell = cur < s.gpuBlocks ? 85 : 250;   // CPU-resident blocks are slower
+  state.acc += dt;
+  if (state.acc >= dwell){
+    state.acc = 0;
+    state.block++;
+    if (state.block >= m.blocks){ state.block = 0; state.token++; }
+    paintBlock(m, s, state.block);
+  }
+  state.raf = requestAnimationFrame(frame);
+}
+
+/* ---------------------------------------------------------------- model switch */
+function setModel(i){
+  state.mi = i;
+  const m = MODELS[i], s = stats(m);
+  document.title = `How ${m.name} runs on a 24 GB card`;
+  $('h1').textContent = `How ${m.name} runs on a 24 GB card`;
+  $('sub').innerHTML = `${f(m.params,1)}B parameters &middot; ${f(m.sizeGB,2)} GB on disk &middot; ${m.quant}`;
+  $('src').innerHTML = m.measured
+    ? 'qwen4 split measured from <span class="mono">ollama ps</span> &middot; other models modeled at the same layer rule'
+    : 'sizes from <span class="mono">ollama list</span> and <span class="mono">ollama show</span> &middot; split modeled at layer granularity';
+
+  renderModels();
+  renderFacts(m, s);
+  renderWhy(m, s);
+  renderScene(m, s);
+
+  state.block = Math.min(12, m.blocks - 1);
+  state.token = 0;
+  state.acc = 0;
+  state.last = 0;
+  paintBlock(m, s, state.block);
+
+  cancelAnimationFrame(state.raf);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    state.raf = requestAnimationFrame(frame);
+  }
+}
+
+/* ---------------------------------------------------------------- boot */
+$('models').addEventListener('click', () => {});
+setModel(0);
+</script>
+</body>
+</html>
