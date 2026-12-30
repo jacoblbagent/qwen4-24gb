@@ -32,7 +32,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* masthead */
 .mast{flex:0 0 auto;padding:10px 28px 7px;border-bottom:1.5px solid var(--ink)}
-.mast-top{display:flex;justify-content:space-between;gap:18px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2)}
+.mast-top{display:flex;justify-content:space-between;align-items:center;gap:18px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2)}
+.mast-right{display:flex;align-items:center;gap:14px;min-width:0}
 .mast-mid{display:flex;align-items:baseline;gap:18px;margin-top:1px}
 .mast h1{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.14;margin:0;letter-spacing:-.01em;white-space:nowrap}
 .mast .sub{margin:0 0 0 auto;font-family:var(--mono);font-size:11.5px;color:var(--ink2);white-space:nowrap}
@@ -107,6 +108,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #scene .kv{font-size:11px;fill:var(--ink3)}
 #scene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 
+/* glossary */
+.gloss-btn{border:1px solid var(--ink);padding:2px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;line-height:1.3}
+.gloss-btn:hover{background:var(--ink);color:var(--sheet)}
+dialog.gloss{width:min(860px,calc(100vw - 28px));max-width:860px;max-height:min(80vh,760px);border:1.5px solid var(--ink);background:var(--sheet);color:var(--ink);padding:0;overflow:hidden}
+dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
+.gloss-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-bottom:1.5px solid var(--ink)}
+.gloss-head h2{font-family:var(--serif);font-weight:600;font-size:22px;margin:0;letter-spacing:-.01em}
+.gloss-close{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--ink);padding:2px 8px}
+.gloss-close:hover{background:var(--ink);color:var(--sheet)}
+.gloss-body{padding:0 18px 18px;overflow:auto;max-height:calc(min(80vh,760px) - 54px)}
+.gloss-body dl{margin:0;padding-top:6px;column-count:2;column-gap:26px}
+.gloss-body .gterm{break-inside:avoid;padding:8px 0 7px;border-bottom:1px solid var(--rule)}
+.gloss-body dt{font-weight:600;font-size:12.5px;line-height:1.3}
+.gloss-body dd{margin:2px 0 0;font-size:11.5px;line-height:1.42;color:var(--ink2)}
+
 /* phone */
 @media (max-width:900px){
   html,body{height:auto}
@@ -124,6 +140,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   #scene{height:auto}
   .legend .src{margin-left:0;text-align:left}
   .sheet{margin-top:14px;overflow:visible}
+  .gloss-body dl{column-count:1}
 }
 @media (prefers-reduced-motion:reduce){
   #scene .expert{transition:none}
@@ -135,7 +152,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   <header class="mast">
     <div class="mast-top">
       <span>Model Memory Usage</span>
-      <span>RTX 3090 &middot; 24 GB VRAM &middot; 61 GB RAM &middot; ollama 0.40.22</span>
+      <span class="mast-right">
+        <span>RTX 3090 &middot; 24 GB VRAM &middot; 61 GB RAM &middot; ollama 0.40.22</span>
+        <button class="gloss-btn" id="glossBtn" type="button" aria-haspopup="dialog" aria-controls="glossary">Glossary</button>
+      </span>
     </div>
     <div class="mast-mid">
       <h1 id="h1">qwen4:35b-a3b on a 24 GB card</h1>
@@ -167,6 +187,38 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     </aside>
   </main>
 </div>
+
+<dialog class="gloss" id="glossary" aria-labelledby="glossTitle">
+  <div class="gloss-head">
+    <h2 id="glossTitle">Glossary</h2>
+    <button class="gloss-close" id="glossClose" type="button">Close</button>
+  </div>
+  <div class="gloss-body">
+    <dl>
+      <div class="gterm"><dt>Transformer layer</dt><dd>One repeating stage of the model: an attention layer (or a recurrent layer in hybrid models) followed by a feed-forward network. A token passes through every layer in order.</dd></div>
+      <div class="gterm"><dt>Weights</dt><dd>The trained numbers stored on disk and loaded into memory. Model size is quoted after quantization.</dd></div>
+      <div class="gterm"><dt>Parameters</dt><dd>The count of weights in the model. Qwen4:35b-a3b has 56.4B; the active count is how many are read per token.</dd></div>
+      <div class="gterm"><dt>Token</dt><dd>A unit of text the model reads or writes. Each output token is produced by one pass through all layers.</dd></div>
+      <div class="gterm"><dt>Feed-forward network (FFN)</dt><dd>The per-token sub-network inside each layer. It widens the token vector to a hidden size (17,408 for the 27B models, 8,192 for llama3.2:3b) and projects it back. It holds most of a layer's parameters. Dense models run the whole FFN for every token; mixture-of-experts layers split it into experts.</dd></div>
+      <div class="gterm"><dt>Mixture of experts (MoE)</dt><dd>A layer whose feed-forward network is split into many separate experts plus a router. Only the selected experts run and are read for each token.</dd></div>
+      <div class="gterm"><dt>Expert</dt><dd>One small feed-forward network inside an MoE layer. Qwen4:35b-a3b has 256 routed experts per layer.</dd></div>
+      <div class="gterm"><dt>Router</dt><dd>The scoring network in an MoE layer. It scores every routed expert for the current token and selects the top k.</dd></div>
+      <div class="gterm"><dt>Top-k</dt><dd>Number of routed experts a token runs in each MoE layer. Qwen4 uses top 8: 8 of 256 routed experts, about 3.1 percent.</dd></div>
+      <div class="gterm"><dt>Shared expert</dt><dd>An expert that runs for every token regardless of the router's choice. Qwen4:35b-a3b has 1 per layer.</dd></div>
+      <div class="gterm"><dt>Active parameters</dt><dd>Parameters actually read for one token. Qwen4:35b-a3b: 3.0B of 56.4B active.</dd></div>
+      <div class="gterm"><dt>Dense model</dt><dd>A model with one feed-forward network per layer and no router. Every parameter is read for every token.</dd></div>
+      <div class="gterm"><dt>Attention</dt><dd>The layer part where each token reads from earlier tokens. Attention layers grow a KV cache with context.</dd></div>
+      <div class="gterm"><dt>Recurrent layer</dt><dd>Hybrid layer that compresses earlier tokens into a fixed-size state instead of storing them. It adds no KV cache. Qwen4 has 30 of 41; qwen3.8-27b has 48 of 64.</dd></div>
+      <div class="gterm"><dt>KV cache</dt><dd>Stored keys and values from earlier tokens so they are not recomputed. It grows with context on attention layers. Qwen4 uses about 0.7 GB at 65,536 tokens.</dd></div>
+      <div class="gterm"><dt>Context length</dt><dd>Maximum number of tokens a model can attend to at once. Served context can be lower than the model maximum.</dd></div>
+      <div class="gterm"><dt>Quantization</dt><dd>Storing weights at lower precision. Q4_K_M and Q4_K_S pack each weight into about 4.5 bits; Q4_K_S is slightly smaller. fp16 is the uncompressed 16-bit size quoted for comparison.</dd></div>
+      <div class="gterm"><dt>VRAM</dt><dd>GPU memory (24 GB here). Layers whose weights fit run from VRAM and are read fast.</dd></div>
+      <div class="gterm"><dt>RAM</dt><dd>System memory (61 GB here). Layers that do not fit in VRAM stay in RAM and are read more slowly.</dd></div>
+      <div class="gterm"><dt>Read per token</dt><dd>Total weight data read to produce one token. Dense models read 100 percent of the weights; a mixture-of-experts model reads only the active share.</dd></div>
+      <div class="gterm"><dt>Vision projector</dt><dd>Extra weights that encode image input, stored with the model and shown separately from the language weights.</dd></div>
+    </dl>
+  </div>
+</dialog>
 
 <script>
 'use strict';
@@ -546,6 +598,12 @@ function setModel(i){
 }
 
 setModel(0);
+
+/* ---------------------------------------------------------------- glossary */
+const glossDlg = $('glossary');
+$('glossBtn').addEventListener('click', () => glossDlg.showModal());
+$('glossClose').addEventListener('click', () => glossDlg.close());
+glossDlg.addEventListener('click', (e) => { if (e.target === glossDlg) glossDlg.close(); });
 </script>
 </body>
 </html>
