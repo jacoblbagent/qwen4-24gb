@@ -83,8 +83,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .mbox.done{stroke:var(--gpu);stroke-width:2}
 #moeScene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 #moeScene .arrow{stroke:var(--ink2);stroke-width:1.5;fill:none}
-#moeScene .rscore{fill:var(--gpu)}
-#moeScene .rscore.sel{fill:#0e4b55}
+#moeScene .hcell rect{fill:var(--gpu)}
+#moeScene .hcell.sel rect{fill:#0b3f48}
+#moeScene .rre,#moeScene .rrs{font-family:var(--mono);font-size:10px;fill:var(--ink)}
+#moeScene .rrs{fill:var(--ink2)}
+#moeScene .rrtrack{fill:#efe9da}
+#moeScene .rrbar{fill:var(--gpu)}
+#moeScene .rsum{font-family:var(--mono);font-size:10.5px;fill:var(--ink)}
 #moeScene .mcell rect{fill:#e9e3d4;stroke:#cbc4b1;stroke-width:1;transition:fill .2s linear,stroke .2s linear}
 #moeScene .mcell text{font-family:var(--mono);font-size:9px;fill:#79766a;text-anchor:middle}
 #moeScene .mcell.sel rect{fill:var(--gpu);stroke:#0e4b55}
@@ -676,7 +681,7 @@ function moeRoute(m, layer, token){
   const top = order.slice(0, m.topK);
   const tsum = top.reduce((a, b) => a + b.s, 0);
   top.forEach((t) => { t.w = t.s / tsum; });
-  return { scores, top, maxScore: order[0].s };
+  return { scores, top, maxScore: order[0].s, topSum: tsum };
 }
 
 function moeCard(x, title, big, lines){
@@ -692,16 +697,26 @@ function moeSceneHTML(m, s){
   const perLayerGB = m.weightsGB / m.blocks;
   const readLayerMB = (s.readGB / m.blocks) * 1000;
 
-  let ticks = '';
+  let heat = '';
   for (let i = 0; i < m.experts; i++){
-    const x = 32 + (i % 8) * 26;
-    const y = 242 + Math.floor(i / 8) * 6.4;
-    ticks += `<rect class="rscore" data-i="${i}" x="${x}" y="${f(y)}" width="20" height="3.6" rx=".8" opacity=".1"/>`;
+    const x = 32 + (i % 16) * 10;
+    const y = 250 + Math.floor(i / 16) * 10;
+    heat += `<g class="hcell" data-i="${i}"><rect x="${x}" y="${y}" width="8" height="8" rx="1" opacity=".08"/><title></title></g>`;
+  }
+
+  let topRows = '';
+  for (let k = 0; k < m.topK; k++){
+    const y = 260 + k * 19;
+    topRows += `<g class="rrow noann" data-k="${k}">` +
+      `<text class="rre" x="206" y="${y}"></text>` +
+      `<text class="rrs" x="300" y="${y}" text-anchor="end"></text>` +
+      `<rect class="rrtrack" x="206" y="${y + 3}" width="94" height="3"/>` +
+      `<rect class="rrbar" data-k="${k}" x="206" y="${y + 3}" width="0" height="3"/></g>`;
   }
 
   let cells = '';
   for (let i = 0; i < m.experts; i++){
-    const x = 308 + (i % 16) * 29;
+    const x = 360 + (i % 16) * 29;
     const y = 104 + Math.floor(i / 16) * 29;
     cells += `<g class="mcell" data-i="${i}"><rect x="${x}" y="${y}" width="25" height="25" rx="2"/>` +
       `<text x="${x + 12.5}" y="${y + 15.6}" text-anchor="middle">${i}</text><title></title></g>`;
@@ -726,19 +741,24 @@ function moeSceneHTML(m, s){
     <text id="moePhase" class="readout noann" x="16" y="50"></text>
     <text id="moeLayer" class="cap noann" x="1224" y="50" text-anchor="end"></text>
 
-    <rect class="mbox" x="16" y="176" width="244" height="316"/>
-    <text x="32" y="206" class="boxt">router</text>
-    <text x="32" y="226" class="boxs">top-${m.topK} of ${m.experts}</text>
-    ${ticks}
-    <text x="32" y="466" class="boxs">score 256 &rarr; softmax &rarr; top ${m.topK}</text>
-    <path class="arrow" d="M260 334 H294" marker-end="url(#marr)"/>
+    <rect class="mbox" x="16" y="176" width="300" height="316"/>
+    <text x="32" y="200" class="boxt">router</text>
+    <text x="32" y="220" class="boxs">top-${m.topK} of ${m.experts}</text>
+    <text x="32" y="242" class="boxs">all ${m.experts} scores</text>
+    <text x="300" y="242" class="boxs" text-anchor="end">top ${m.topK} scores</text>
+    ${heat}
+    ${topRows}
+    <text id="moeTopSum" class="rsum noann" x="32" y="428"></text>
+    <text x="32" y="448" class="boxs">top ${m.topK} scores renormalized to weights</text>
+    <text x="32" y="466" class="boxs">one linear projection per token</text>
+    <path class="arrow" d="M316 334 H346" marker-end="url(#marr)"/>
 
-    <text x="296" y="82" class="cap">${m.experts} routed experts per layer</text>
-    <text x="780" y="82" class="cap" text-anchor="end">top ${m.topK} highlighted</text>
-    <rect class="zone" x="296" y="92" width="484" height="484"/>
+    <text x="348" y="82" class="cap">${m.experts} routed experts per layer</text>
+    <text x="832" y="82" class="cap" text-anchor="end">top ${m.topK} highlighted</text>
+    <rect class="zone" x="348" y="92" width="484" height="484"/>
     ${cells}
-    <path class="arrow" d="M780 334 H878" marker-end="url(#marr)"/>
-    <text x="538" y="600" class="cap" text-anchor="middle">plus ${m.shared} shared expert: runs for every token, always read</text>
+    <path class="arrow" d="M832 334 H878" marker-end="url(#marr)"/>
+    <text x="590" y="600" class="cap" text-anchor="middle">plus ${m.shared} shared expert: runs for every token, always read</text>
 
     <rect class="mbox" id="moeSumBox" x="880" y="176" width="340" height="316"/>
     <text x="896" y="206" class="boxt">weighted sum</text>
@@ -784,13 +804,29 @@ function paintMoe(m, s){
   const ly = $('moeLayer');
   if (ly) ly.textContent = `layer ${st.layer} of ${m.blocks} \u00b7 token ${st.token}`;
 
-  document.querySelectorAll('#moeScene .rscore').forEach((el) => {
-    const i = +el.dataset.i;
+  document.querySelectorAll('#moeScene .hcell').forEach((g) => {
+    const i = +g.dataset.i;
     const rel = Math.min(1, R.scores[i] / maxS);
     const sel = selSet.has(i);
-    el.setAttribute('opacity', f(P === 0 ? 0.12 + 0.85 * Math.pow(rel, 1.5) : (sel ? 1 : 0.08 + 0.35 * Math.pow(rel, 1.5)), 2));
-    el.classList.toggle('sel', sel && P >= 1);
+    const on = sel && P >= 1;
+    const base = P === 0 ? 0.10 + 0.85 * Math.pow(rel, 1.5) : 0.06 + 0.30 * Math.pow(rel, 1.5);
+    g.querySelector('rect').setAttribute('opacity', on ? '1' : f(base, 2));
+    g.classList.toggle('sel', on);
+    const tt = g.querySelector('title');
+    if (tt) tt.textContent = `expert ${i} \u00b7 score ${R.scores[i].toFixed(3)}`;
   });
+
+  document.querySelectorAll('#moeScene .rrow').forEach((g) => {
+    const k = +g.dataset.k;
+    const t = R.top[k];
+    g.querySelector('.rre').textContent = P >= 1 ? `e${t.i}` : '';
+    g.querySelector('.rrs').textContent = P >= 1 ? t.s.toFixed(3) : '';
+    g.querySelector('.rrbar').setAttribute('width', P >= 1 ? f(94 * t.s / maxS, 1) : '0');
+  });
+  const sumEl = $('moeTopSum');
+  if (sumEl) sumEl.textContent = P >= 1
+    ? `top ${m.topK} scores sum to ${R.topSum.toFixed(3)}`
+    : '';
 
   const topById = new Map(R.top.map((t, k) => [t.i, { w: t.w, s: t.s, rank: k + 1 }]));
   document.querySelectorAll('#moeScene .mcell').forEach((g) => {
@@ -1007,7 +1043,7 @@ function annotate(root){
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(n){
       const p = n.parentElement;
-      if (!p || p.closest('.term') || p.closest('.noann') || p.closest('.mcell') || p.closest('.mrow') || p.closest('title') || n.nodeValue.trim() === '') return NodeFilter.FILTER_REJECT;
+      if (!p || p.closest('.term') || p.closest('.noann') || p.closest('.mcell') || p.closest('.mrow') || p.closest('.hcell') || p.closest('title') || n.nodeValue.trim() === '') return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }
   });
