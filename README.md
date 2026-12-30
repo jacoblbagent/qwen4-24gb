@@ -23,6 +23,11 @@ background, ink rules, teal for VRAM and burnt orange for RAM.
 - **Inside one layer.** Mixture-of-experts models route each token to 8 of 256
   experts plus 1 shared expert (3.1% of the routed experts). Dense models show
   the whole FFN firing for every token.
+- **Mixture of experts, full screen.** The fourth tab opens a full-width detail
+  of one MoE layer: a router scoring all 256 experts, a 16x16 grid of numbered
+  experts with the top 8 selected, and a weighted sum of the 8 expert outputs.
+  It steps through score, select, run and sum for each layer, with the read size
+  per layer.
 
 ## The models in the picker
 
