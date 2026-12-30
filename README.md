@@ -31,6 +31,7 @@ background, ink rules, teal for VRAM and burnt orange for RAM.
 | `qwen4:35b-a3b` | 56.4B (3.0B active) | 41 | 256, top 8 | 36.08 GB | 20.85 / 15.23 GB, measured |
 | `qwen3.6:latest` | 36.0B (3.0B active) | 40 | 256, top 8 | 23.94 GB | 22.56 / 1.38 GB, modeled |
 | `qwen3.6-27b:latest` | 27.8B dense | 64 | none | 17.42 GB | all in VRAM, modeled |
+| `qwen3.8-27b:q4_k_s` | 27.3B dense | 64 | none | 15.36 GB | all in VRAM, modeled |
 | `qwen3-14b:latest` | 14.8B dense | 40 | none | 9.28 GB | all in VRAM, modeled |
 | `llama3.2:3b` | 3.2B dense | 28 | none | 2.02 GB | all in VRAM, modeled |
 

@@ -199,6 +199,13 @@ const MODELS = [
     ctx: '262,144 max', kvGB: 0
   },
   {
+    key: 'qwen3827', name: 'qwen3.8-27b:q4_k_s', family: 'Qwen3.8', kind: 'dense',
+    params: 27.3, active: 27.3, blocks: 64, recurrent: 48, fullAttn: 16,
+    experts: 0, topK: 0, shared: 0, ffn: 17408,
+    quant: 'Q4_K_S', weightsGB: 15.36, projectorGB: 0.93, sizeGB: 16.29,
+    ctx: '262,144 max', kvGB: 0
+  },
+  {
     key: 'qwen314', name: 'qwen3-14b:latest', family: 'Qwen3', kind: 'dense',
     params: 14.8, active: 14.8, blocks: 40, recurrent: 0, fullAttn: 40,
     experts: 0, topK: 0, shared: 0, ffn: 17408,
@@ -289,7 +296,7 @@ function renderFacts(m, s){
 function renderWhy(m, s){
   const items = [];
   items.push(['4-bit weights',
-    `Q4_K_M packs each weight into about 4.5 bits. ${f(m.params, 1)}B parameters take ${f(m.weightsGB, 2)} GB instead of ${f(m.params * 2, 0)} GB at fp16.`]);
+    `${m.quant} packs each weight into about 4.5 bits. ${f(m.params, 1)}B parameters take ${f(m.weightsGB, 2)} GB instead of ${f(m.params * 2, 0)} GB at fp16.`]);
   if (m.kind === 'moe'){
     items.push(['Sparse experts',
       `Every block holds ${m.experts} routed experts. A token is routed to ${m.topK} of them plus ${m.shared} shared expert: about ${f(m.active, 1)}B parameters active per token, not ${f(m.params, 1)}B.`]);
