@@ -185,20 +185,6 @@ const MODELS = [
     measured: true, gpuGB: 20.85
   },
   {
-    key: 'qwen36', name: 'qwen3.6:latest', family: 'Qwen3.6', kind: 'moe',
-    params: 36.0, active: 3.0, blocks: 40, recurrent: 30, fullAttn: 10,
-    experts: 256, topK: 8, shared: 1, ffn: 0,
-    quant: 'Q4_K_M', weightsGB: 23.94, projectorGB: 0, sizeGB: 23.94,
-    ctx: '262,144 max', kvGB: 0
-  },
-  {
-    key: 'qwen3627', name: 'qwen3.6-27b:latest', family: 'Qwen3.6', kind: 'dense',
-    params: 27.8, active: 27.8, blocks: 64, recurrent: 48, fullAttn: 16,
-    experts: 0, topK: 0, shared: 0, ffn: 17408,
-    quant: 'Q4_K_M', weightsGB: 17.42, projectorGB: 0, sizeGB: 17.42,
-    ctx: '262,144 max', kvGB: 0
-  },
-  {
     key: 'qwen3827', name: 'qwen3.8-27b:q4_k_s', family: 'Qwen3.8', kind: 'dense',
     params: 27.3, active: 27.3, blocks: 64, recurrent: 48, fullAttn: 16,
     experts: 0, topK: 0, shared: 0, ffn: 17408,
