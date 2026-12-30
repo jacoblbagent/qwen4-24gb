@@ -149,7 +149,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <section class="col">
       <div class="plate">
         <svg id="scene" viewBox="0 0 1060 700" preserveAspectRatio="xMidYMin meet" role="img"
-             aria-label="The selected local model laid out across 24 GB of VRAM and 61 GB of RAM, with one token walking its blocks and the expert routing inside a block."></svg>
+             aria-label="The selected local model laid out across 24 GB of VRAM and 61 GB of RAM, with one token walking its layers and the expert routing inside a layer."></svg>
       </div>
       <div class="legend">
         <span><i class="sw gpu"></i>GPU weights</span>
@@ -170,7 +170,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 <script>
 'use strict';
-/* Sizes, block counts, expert counts and context lengths come from
+/* Sizes, layer counts, expert counts and context lengths come from
    `ollama show` and `/api/tags` on this machine (29 Dec 2026). The qwen4
    split is measured from the running load (`ollama ps`: 20.85 GB in VRAM,
    34.99 GB loaded, 65,536-token context). The other splits are modeled with
@@ -259,14 +259,14 @@ function renderTabs(){
 function renderFacts(m, s){
   const rows = [];
   rows.push(['Parameters', `${f(m.params, 1)}B total` + (m.kind === 'moe' ? ` &middot; ${f(m.active, 1)}B active` : '')]);
-  rows.push(['Architecture', `${m.family} &middot; ${m.blocks} blocks`]);
+  rows.push(['Architecture', `${m.family} &middot; ${m.blocks} transformer layers`]);
   rows.push(['Layers', m.recurrent ? `${m.recurrent} recurrent + ${m.fullAttn} attention` : `all ${m.fullAttn} attention`]);
   if (m.kind === 'moe') rows.push(['Experts', `${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared`]);
   rows.push(['Quantization', m.quant]);
   rows.push(['Weights', `${f(m.weightsGB, 2)} GB` + (m.projectorGB ? ` + ${f(m.projectorGB, 2)} GB vision` : '')]);
   rows.push(['Context', m.ctx]);
-  rows.push(['In VRAM', `${m.measured ? '' : '&asymp; '}${f(s.gpuGB, 2)} GB &middot; ${s.gpuBlocks} of ${m.blocks} blocks`]);
-  rows.push(['In RAM', s.cpuBlocks ? `${f(s.cpuGB, 1)} GB &middot; ${s.cpuBlocks} blocks` : '0 GB']);
+  rows.push(['In VRAM', `${m.measured ? '' : '&asymp; '}${f(s.gpuGB, 2)} GB &middot; ${s.gpuBlocks} of ${m.blocks} layers`]);
+  rows.push(['In RAM', s.cpuBlocks ? `${f(s.cpuGB, 1)} GB &middot; ${s.cpuBlocks} layers` : '0 GB']);
   rows.push(['Read per token', `${f(s.readGB, 2)} GB &middot; ${pct(s.readShare)}`]);
   rows.push(['Runner', 'ollama 0.40.22 &middot; llama.cpp']);
   $('facts').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
@@ -278,25 +278,25 @@ function renderWhy(m, s){
     `${m.quant} packs each weight into about 4.5 bits. ${f(m.params, 1)}B parameters take ${f(m.weightsGB, 2)} GB instead of ${f(m.params * 2, 0)} GB at fp16.`]);
   if (m.kind === 'moe'){
     items.push(['Sparse experts',
-      `Every block holds ${m.experts} routed experts. A token is routed to ${m.topK} of them plus ${m.shared} shared expert: about ${f(m.active, 1)}B parameters active per token, not ${f(m.params, 1)}B.`]);
+      `Every layer holds ${m.experts} routed experts. A token is routed to ${m.topK} of them plus ${m.shared} shared expert: about ${f(m.active, 1)}B parameters active per token, not ${f(m.params, 1)}B.`]);
   } else {
     items.push(['Dense: no router',
       `Every token runs every weight. The whole ${f(m.weightsGB, 2)} GB is read for each token.`]);
   }
   if (m.recurrent){
     items.push(['Hybrid layers',
-      `${m.recurrent} of ${m.blocks} blocks are recurrent: they keep a fixed-size state and no KV cache. Only ${m.fullAttn} attention blocks grow a KV cache.` + (m.kvGB ? ` At 65,536 tokens that is about ${f(m.kvGB, 1)} GB.` : '')]);
+      `${m.recurrent} of ${m.blocks} transformer layers are recurrent: they keep a fixed-size state and no KV cache. Only ${m.fullAttn} attention layers grow a KV cache.` + (m.kvGB ? ` At 65,536 tokens that is about ${f(m.kvGB, 1)} GB.` : '')]);
   } else {
     items.push(['Attention layers',
-      `All ${m.blocks} blocks are standard attention, so the KV cache grows with the context.`]);
+      `All ${m.blocks} layers are standard attention, so the KV cache grows with the context.`]);
   }
   if (s.cpuBlocks > 0){
     const lead = m.measured ? '' : 'About ';
     items.push(['Layer split',
-      `${lead}${f(s.gpuGB, 2)} GB of weights fit in VRAM (${s.gpuBlocks} blocks). The other ${f(s.cpuGB, 1)} GB stay in RAM (${s.cpuBlocks} blocks). Per token the model reads ${f(s.readGB, 2)} GB: ${f(s.readGpu, 2)} GB from the GPU, ${f(s.readRam, 2)} GB from RAM.`]);
+      `${lead}${f(s.gpuGB, 2)} GB of weights fit in VRAM (${s.gpuBlocks} layers). The other ${f(s.cpuGB, 1)} GB stay in RAM (${s.cpuBlocks} layers). Per token the model reads ${f(s.readGB, 2)} GB: ${f(s.readGpu, 2)} GB from the GPU, ${f(s.readRam, 2)} GB from RAM.`]);
   } else {
     items.push(['Fits with room',
-      `All ${s.gpuBlocks} blocks (${f(s.gpuGB, 2)} GB) fit in the 24 GB card, so nothing is offloaded to RAM.`]);
+      `All ${s.gpuBlocks} layers (${f(s.gpuGB, 2)} GB) fit in the 24 GB card, so nothing is offloaded to RAM.`]);
   }
   $('why').innerHTML = items.map(([h, t]) => `<li><b>${h}</b>${t}</li>`).join('');
 }
@@ -321,13 +321,13 @@ function sceneA(m, s){
   const ramFillW = W * Math.min(1, s.cpuGB / SYS.ram);
   const gpuTiles = tileRow(0, gpuFillW, s.gpuBlocks, { y: 58, h: 44, fill: '#c6dedb', stroke: '#1c6672' });
   const ramTiles = tileRow(0, ramFillW, s.cpuBlocks, { y: 142, h: 44, fill: '#efd9bc', stroke: '#a4551a' });
-  const gpuUsed = s.gpuBlocks ? `${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} blocks` : 'nothing';
-  const ramUsed = s.cpuBlocks ? `${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} blocks` : 'nothing offloaded';
+  const gpuUsed = s.gpuBlocks ? `${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} layers` : 'nothing';
+  const ramUsed = s.cpuBlocks ? `${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} layers` : 'nothing offloaded';
   const kv = m.kind === 'moe' && m.kvGB
-    ? `KV cache ${f(m.kvGB, 1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention blocks cache keys and values`
+    ? `KV cache ${f(m.kvGB, 1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention layers cache keys and values`
     : m.recurrent
-      ? `KV cache only on the ${m.fullAttn} attention blocks &middot; the ${m.recurrent} recurrent blocks keep a fixed state`
-      : `KV cache on all ${m.fullAttn} attention blocks`;
+      ? `KV cache only on the ${m.fullAttn} attention layers &middot; the ${m.recurrent} recurrent layers keep a fixed state`
+      : `KV cache on all ${m.fullAttn} attention layers`;
 
   return `<g>
     <text x="0" y="13" class="sec"><tspan class="num">01</tspan>  WEIGHTS IN MEMORY</text>
@@ -369,8 +369,8 @@ function sceneB(m, s){
     (s.cpuBlocks ? ` &middot; ${f(s.readGpu, 2)} GB VRAM + ${f(s.readRam, 2)} GB RAM` : ' &middot; all from VRAM');
 
   return `<g>
-    <text x="0" y="240" class="sec"><tspan class="num">02</tspan>  ONE TOKEN, BLOCK BY BLOCK</text>
-    <text x="${W}" y="240" class="sec" text-anchor="end">${m.blocks} blocks &middot; ${s.gpuBlocks} in VRAM &middot; ${s.cpuBlocks} in RAM</text>
+    <text x="0" y="240" class="sec"><tspan class="num">02</tspan>  ONE TOKEN, LAYER BY LAYER</text>
+    <text x="${W}" y="240" class="sec" text-anchor="end">${m.blocks} layers &middot; ${s.gpuBlocks} in VRAM &middot; ${s.cpuBlocks} in RAM</text>
 
     ${tiles}
     <g id="tok" transform="translate(0 244)">
@@ -417,7 +417,7 @@ function sceneC(m, s){
     <text x="408" y="523" text-anchor="middle" class="boxs">${d}</text>
     <path class="arrow" d="M460 513 H490" marker-end="url(#arr)"/>
     <text x="496" y="509" class="boxs">next</text>
-    <text x="496" y="523" class="boxs">block</text>`;
+    <text x="496" y="523" class="boxs">layer</text>`;
 
   let body, right;
   if (moe){
@@ -425,23 +425,23 @@ function sceneC(m, s){
     right = `
       <text x="${x}" y="497" class="big">${m.topK} of ${m.experts} experts</text>
       <text x="${x}" y="519" class="cap">routed per token &middot; plus ${m.shared} shared expert</text>
-      <text x="${x}" y="547" class="p">Each block scores all ${m.experts} experts, then</text>
+      <text x="${x}" y="547" class="p">Each layer scores all ${m.experts} experts, then</text>
       <text x="${x}" y="565" class="p">reads only the top ${m.topK}. The other ${m.experts - m.topK} stay in</text>
       <text x="${x}" y="583" class="p">memory, untouched.</text>
-      <text x="${x}" y="617" class="stat">${pct(m.topK / m.experts)} of the routed experts read per block</text>`;
+      <text x="${x}" y="617" class="stat">${pct(m.topK / m.experts)} of the routed experts read per layer</text>`;
   } else {
     body = flow('attention', `${f(m.params, 1)}B active`, 'all weights', 'no router');
     right = `
       <text x="${x}" y="497" class="big">No router</text>
       <text x="${x}" y="519" class="cap">dense FFN &middot; ${m.ffn.toLocaleString('en-US')} units wide</text>
-      <text x="${x}" y="547" class="p">A dense block sends every token through</text>
+      <text x="${x}" y="547" class="p">A dense layer sends every token through</text>
       <text x="${x}" y="565" class="p">every weight. Nothing is skipped.</text>
       <text x="${x}" y="583" class="p">All ${f(m.weightsGB, 2)} GB is read for every token.</text>
       <text x="${x}" y="617" class="stat">100% of the weights read per token</text>`;
   }
 
   return `<g>
-    <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  INSIDE ONE BLOCK &mdash; ${moe ? 'MIXTURE OF EXPERTS' : 'DENSE'}</text>
+    <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  INSIDE ONE LAYER &mdash; ${moe ? 'MIXTURE OF EXPERTS' : 'DENSE'}</text>
     ${body}
     ${right}
   </g>`;
@@ -486,7 +486,7 @@ function paintBlock(m, s, i){
   const what = m.kind === 'moe'
     ? `${m.experts} experts &rarr; ${m.topK} routed + ${m.shared} shared`
     : `dense FFN, ${m.ffn.toLocaleString('en-US')} wide`;
-  $('bhead').innerHTML = `block ${i} of ${m.blocks} &middot; <tspan class="mut">${what} &middot; weights in ${inGpu ? 'VRAM' : 'RAM'}</tspan>`;
+  $('bhead').innerHTML = `layer ${i} of ${m.blocks} &middot; <tspan class="mut">${what} &middot; weights in ${inGpu ? 'VRAM' : 'RAM'}</tspan>`;
   $('bmeta').textContent = inGpu ? 'GPU' : 'CPU';
 
   const pGpu = s.gpuBlocks ? Math.min(1, (i + 1) / s.gpuBlocks) : 0;
