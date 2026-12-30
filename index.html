@@ -283,7 +283,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
       <div class="gterm"><dt>Expert</dt><dd>One small feed-forward network inside an MoE layer. Qwen4:35b-a3b has 256 routed experts per layer.</dd></div>
       <div class="gterm"><dt>Router</dt><dd>The scoring network in an MoE layer. It scores every routed expert for the current token and selects the top k.</dd></div>
       <div class="gterm"><dt>Top-k</dt><dd>Number of routed experts a token runs in each MoE layer. Qwen4 uses top 8: 8 of 256 routed experts, about 3.1 percent.</dd></div>
-      <div class="gterm"><dt>Shared expert</dt><dd>An expert that runs for every token regardless of the router's choice. Qwen4:35b-a3b has 1 per layer.</dd></div>
+      <div class="gterm"><dt>Shared expert</dt><dd>An expert that runs for every token regardless of the router's choice. It carries common, general-purpose work that every token needs, so the routed experts can specialize in narrower patterns and the layer's output does not depend on the top-k pick alone. Its weights train on every token, so it converges faster. Qwen4:35b-a3b has 1 per layer.</dd></div>
       <div class="gterm"><dt>Active parameters</dt><dd>Parameters actually read for one token. Qwen4:35b-a3b: 3.0B of 56.4B active.</dd></div>
       <div class="gterm"><dt>Dense model</dt><dd>A model with one feed-forward network per layer and no router. Every parameter is read for every token.</dd></div>
       <div class="gterm"><dt>Attention</dt><dd>The layer part where each token reads from earlier tokens. Attention layers grow a KV cache with context.</dd></div>
