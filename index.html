@@ -90,6 +90,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .rrtrack{fill:#efe9da}
 #moeScene .rrbar{fill:var(--gpu)}
 #moeScene .rsum{font-family:var(--mono);font-size:10.5px;fill:var(--ink)}
+#moeScene #wseg rect{fill:var(--gpu);stroke:var(--sheet);stroke-width:1}
+#moeScene .weq rect{fill:#cdc7b5;stroke:var(--sheet);stroke-width:1}
 #moeScene .mcell rect{fill:#e9e3d4;stroke:#cbc4b1;stroke-width:1;transition:fill .2s linear,stroke .2s linear}
 #moeScene .mcell text{font-family:var(--mono);font-size:9px;fill:#79766a;text-anchor:middle}
 #moeScene .mcell.sel rect{fill:var(--gpu);stroke:#0e4b55}
@@ -699,10 +701,10 @@ function moeRoute(m, layer, token){
   return { scores, top, maxScore: order[0].s, topSum: tsum };
 }
 
-function moeCard(x, title, big, lines){
+function moeCard(x, w, title, big, lines){
   return `<g>
     <text x="${x}" y="634" class="sec">${title}</text>
-    <line x1="${x}" y1="642" x2="${x + 384}" y2="642" stroke="#cbc4b1"/>
+    <line x1="${x}" y1="642" x2="${x + w - 1}" y2="642" stroke="#cbc4b1"/>
     <text x="${x}" y="676" class="big">${big}</text>
     ${lines.map((l, i) => `<text x="${x}" y="${704 + i * 20}" class="p">${l}</text>`).join('')}
   </g>`;
@@ -781,18 +783,30 @@ function moeSceneHTML(m, s){
     ${rows}
     <text x="896" y="476" class="boxs">weights sum to 1 &middot; output to next layer</text>
 
-    ${moeCard(16, 'READ THIS LAYER', `${f(readLayerMB, 1)} MB`,
+    ${moeCard(16, 284, 'READ THIS LAYER', `${f(readLayerMB, 1)} MB`,
       [`${m.topK} routed experts + ${m.shared} shared expert`,
        `${pct(m.topK / m.experts)} of the ${m.experts} routed experts`,
        `layer weights ${f(perLayer, 2)} GB of ${f(m.weightsGB, 2)} GB`])}
-    ${moeCard(428, 'ROUTER', `${m.experts} scores`,
+    ${moeCard(324, 284, 'ROUTER', `${m.experts} scores`,
       ['one linear projection per token',
        `softmax over all ${m.experts}, keep the top ${m.topK}`,
        'kept scores renormalized to weights'])}
-    ${moeCard(840, 'WEIGHTED SUM', '&Sigma; weight &times; expert',
+    ${moeCard(632, 284, 'WEIGHTED SUM', '&Sigma; weight &times; expert',
       ['each selected expert returns a hidden vector',
        'output = sum of weight &times; expert output',
-       'added to the token; next layer'])}`;
+       'added to the token; next layer'])}
+    <g>
+      <text x="940" y="634" class="sec">WEIGHTED VS EQUAL</text>
+      <line x1="940" y1="642" x2="1223" y2="642" stroke="#cbc4b1"/>
+      <text x="940" y="662" class="boxs">weighted (this token)</text>
+      <g id="wseg">${Array.from({ length: m.topK }, (_, k) =>
+        `<rect data-k="${k}" x="940" y="668" width="0" height="12"/>`).join('')}</g>
+      <text x="940" y="702" class="boxs">equal (1/${m.topK} each)</text>
+      <g class="weq">${Array.from({ length: m.topK }, (_, k) =>
+        `<rect x="${f(940 + k * 284 / m.topK, 1)}" y="708" width="${f(284 / m.topK - 1, 1)}" height="12"/>`).join('')}</g>
+      <text x="940" y="742" class="p">Top experts carry more of the output.</text>
+      <text x="940" y="760" class="p">Equal sum would just average the 8.</text>
+    </g>`;
 }
 
 function renderMoe(m, s){
@@ -842,6 +856,15 @@ function paintMoe(m, s){
   if (sumEl) sumEl.textContent = P >= 1
     ? `top ${m.topK} scores sum to ${R.topSum.toFixed(3)}`
     : '';
+
+  let acc = 0;
+  document.querySelectorAll('#moeScene #wseg rect').forEach((r, k) => {
+    const t = R.top[k];
+    const w = P >= 1 ? 284 * t.w : 0;
+    r.setAttribute('x', f(940 + acc, 1));
+    r.setAttribute('width', f(w, 1));
+    acc += w;
+  });
 
   const topById = new Map(R.top.map((t, k) => [t.i, { w: t.w, s: t.s, rank: k + 1 }]));
   document.querySelectorAll('#moeScene .mcell').forEach((g) => {
