@@ -174,6 +174,15 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
 .gloss-close{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--ink);padding:2px 8px}
 .gloss-close:hover{background:var(--ink);color:var(--sheet)}
 .gloss-body{padding:0 18px 18px;overflow:auto;max-height:calc(min(80vh,760px) - 54px)}
+.gloss-search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:12px 0 8px;background:var(--sheet);border-bottom:1px solid var(--rule)}
+.gloss-search input{
+  font-family:var(--mono);font-size:11.5px;color:var(--ink);
+  border:1px solid var(--ink);background:var(--sheet);padding:4px 8px;width:230px;border-radius:0;
+}
+.gloss-search input::placeholder{color:var(--ink3)}
+.gloss-search input:focus{outline:none;border-color:var(--red);background:var(--paper)}
+.gloss-count{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+.gloss-empty{margin:14px 0 0;font-size:12px;color:var(--ink2)}
 .gloss-body dl{margin:0;padding-top:6px;column-count:2;column-gap:26px}
 .gloss-body .gterm{break-inside:avoid;padding:8px 0 7px;border-bottom:1px solid var(--rule)}
 .gloss-body dt{font-weight:600;font-size:12.5px;line-height:1.3}
@@ -276,7 +285,11 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
     <button class="gloss-close" id="glossClose" type="button">Close</button>
   </div>
   <div class="gloss-body">
-    <dl>
+    <div class="gloss-search">
+      <input id="glossSearch" type="search" placeholder="Filter terms" aria-label="Filter glossary terms" autocomplete="off" spellcheck="false">
+      <span class="gloss-count" id="glossCount"></span>
+    </div>
+    <dl id="glossList">
       <div class="gterm"><dt>Transformer layer</dt><dd>One repeating stage of the model: an attention layer (or a recurrent layer in hybrid models) followed by a feed-forward network. A token passes through every layer in order.</dd></div>
       <div class="gterm"><dt>Weights</dt><dd>The trained numbers stored on disk and loaded into memory. Model size is quoted after quantization.</dd></div>
       <div class="gterm"><dt>Parameters</dt><dd>The count of weights in the model. Qwen4:35b-a3b has 56.4B; the active count is how many are read per token.</dd></div>
@@ -285,6 +298,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
       <div class="gterm"><dt>Mixture of experts (MoE)</dt><dd>A layer whose feed-forward network is split into many separate experts plus a router. Only the selected experts run and are read for each token.</dd></div>
       <div class="gterm"><dt>Expert</dt><dd>One small feed-forward network inside an MoE layer. Qwen4:35b-a3b has 256 routed experts per layer.</dd></div>
       <div class="gterm"><dt>Router</dt><dd>The scoring network in an MoE layer. It scores every routed expert for the current token and selects the top k.</dd></div>
+      <div class="gterm"><dt>Softmax</dt><dd>Turns a list of raw scores (logits) into probabilities that add to 1: each score becomes e^score divided by the sum of e^score over the list. In an MoE layer it runs over all 256 expert logits, so every expert gets a score between 0 and 1 and the scores sum to 1. The top-k scores are then divided by their own sum to give routing weights that add to 1.</dd></div>
       <div class="gterm"><dt>Top-k</dt><dd>Number of routed experts a token runs in each MoE layer. Qwen4 uses top 8: 8 of 256 routed experts, about 3.1 percent.</dd></div>
       <div class="gterm"><dt>Shared expert</dt><dd>An expert that runs for every token regardless of the router's choice. It carries common, general-purpose work that every token needs, so the routed experts can specialize in narrower patterns and the layer's output does not depend on the top-k pick alone. Its weights train on every token, so it converges faster. Qwen4:35b-a3b has 1 per layer.</dd></div>
       <div class="gterm"><dt>Active parameters</dt><dd>Parameters actually read for one token. Qwen4:35b-a3b: 3.0B of 56.4B active.</dd></div>
@@ -299,6 +313,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
       <div class="gterm"><dt>Read per token</dt><dd>Total weight data read to produce one token. Dense models read 100 percent of the weights; a mixture-of-experts model reads only the active share.</dd></div>
       <div class="gterm"><dt>Vision projector</dt><dd>Extra weights that encode image input, stored with the model and shown separately from the language weights.</dd></div>
     </dl>
+    <p class="gloss-empty" id="glossEmpty" hidden>No terms match that filter.</p>
   </div>
 </dialog>
 
@@ -685,7 +700,7 @@ function moeRoute(m, layer, token){
 }
 
 function moeCard(x, title, big, lines){
-  return `<g class="noann">
+  return `<g>
     <text x="${x}" y="634" class="sec">${title}</text>
     <line x1="${x}" y1="642" x2="${x + 384}" y2="642" stroke="#cbc4b1"/>
     <text x="${x}" y="676" class="big">${big}</text>
@@ -982,7 +997,35 @@ $('moePause').addEventListener('click', () => {
 
 /* ---------------------------------------------------------------- glossary */
 const glossDlg = $('glossary');
-$('glossBtn').addEventListener('click', () => glossDlg.showModal());
+const glossSearch = $('glossSearch');
+const glossCount = $('glossCount');
+const glossEmpty = $('glossEmpty');
+const GLOSS_TERMS = [...document.querySelectorAll('#glossary .gterm')];
+
+function filterGlossary(){
+  const q = glossSearch.value.trim().toLowerCase();
+  let shown = 0;
+  GLOSS_TERMS.forEach((g) => {
+    const hit = !q || g.textContent.toLowerCase().includes(q);
+    g.hidden = !hit;
+    if (hit) shown++;
+  });
+  glossCount.textContent = q ? `${shown} of ${GLOSS_TERMS.length}` : `${GLOSS_TERMS.length} terms`;
+  glossEmpty.hidden = shown !== 0;
+}
+glossSearch.addEventListener('input', filterGlossary);
+glossSearch.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (glossSearch.value){ e.preventDefault(); glossSearch.value = ''; filterGlossary(); }
+});
+glossSearch.addEventListener('search', filterGlossary);
+filterGlossary();
+
+$('glossBtn').addEventListener('click', () => {
+  glossSearch.value = '';
+  filterGlossary();
+  glossDlg.showModal();
+});
 $('glossClose').addEventListener('click', () => glossDlg.close());
 glossDlg.addEventListener('click', (e) => { if (e.target === glossDlg) glossDlg.close(); });
 
@@ -1016,6 +1059,7 @@ const TERMS = [
   ['Dense model', 'dense(\\s+models?)?'],
   ['Expert', 'experts?'],
   ['Router', 'routers?'],
+  ['Softmax', 'softmax'],
   ['Top-k', 'top[-\\s]k'],
   ['Top-k', 'top[-\\s]\\d+'],
   ['Attention', 'attention'],
