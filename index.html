@@ -98,12 +98,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .mwe,#moeScene .mwv{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
 #moeScene .mwv{fill:var(--ink2)}
 #scene .expand{cursor:pointer;outline:none}
-#scene .expand rect.btn{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
-#scene .expand path.ico{stroke:var(--ink);stroke-width:1.4;fill:none;stroke-linecap:square}
-#scene .expand text{font-family:var(--mono);font-size:10px;letter-spacing:.06em;fill:var(--ink2)}
+#scene .expand rect.btn{fill:var(--sheet);stroke:var(--ink);stroke-width:1}
+#scene .expand text{font-family:var(--mono);font-size:10px;letter-spacing:.09em;fill:var(--ink)}
 #scene .expand:hover rect.btn,#scene .expand:focus-visible rect.btn{fill:var(--ink)}
-#scene .expand:hover path.ico,#scene .expand:focus-visible path.ico{stroke:var(--sheet)}
-#scene .expand:hover text,#scene .expand:focus-visible text{fill:var(--ink)}
+#scene .expand:hover text,#scene .expand:focus-visible text{fill:var(--sheet)}
 
 /* main spread */
 .main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:12px 28px 8px}
@@ -583,10 +581,8 @@ function sceneC(m, s){
   return `<g>
     <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  INSIDE ONE LAYER &mdash; ${moe ? 'MIXTURE OF EXPERTS' : 'DENSE'}</text>
     ${moe ? `<g class="expand" role="button" tabindex="0" aria-label="Open full-screen mixture of experts detail">
-      <rect x="944" y="398" width="116" height="32" fill="transparent"/>
-      <text x="${W - 32}" y="418" text-anchor="end">Full screen</text>
-      <rect class="btn" x="${W - 24}" y="404" width="24" height="24" rx="4"/>
-      <path class="ico" transform="translate(${W - 24} 404)" d="M9 5 H5 V9 M15 5 H19 V9 M19 15 V19 H15 M5 15 V19 H9"/>
+      <rect class="btn" x="${W - 92}" y="402" width="92" height="22"/>
+      <text x="${W - 46}" y="417" text-anchor="middle">FULL SCREEN</text>
     </g>` : ''}
     ${body}
     ${right}
