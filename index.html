@@ -123,6 +123,15 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
 .gloss-body dt{font-weight:600;font-size:12.5px;line-height:1.3}
 .gloss-body dd{margin:2px 0 0;font-size:11.5px;line-height:1.42;color:var(--ink2)}
 
+/* inline glossary terms */
+.term{text-decoration:underline dashed;text-decoration-color:var(--ink3);text-decoration-thickness:1px;text-underline-offset:2.5px;cursor:help;border-radius:2px}
+.term:hover,.term:focus{text-decoration-color:var(--red);color:var(--red);background:rgba(163,36,26,.08);outline:none}
+#scene .term{text-decoration:none}
+#scene .term:hover,#scene .term:focus{fill:var(--red)}
+.tip{position:fixed;z-index:60;max-width:300px;background:var(--ink);color:var(--sheet);padding:8px 10px;font-size:11.5px;line-height:1.42;box-shadow:0 2px 10px rgba(0,0,0,.22);pointer-events:none}
+.tip b{display:block;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:3px;color:#b4b2a4}
+.tip[hidden]{display:none}
+
 /* phone */
 @media (max-width:900px){
   html,body{height:auto}
@@ -219,6 +228,8 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
     </dl>
   </div>
 </dialog>
+
+<div class="tip" id="tip" role="tooltip" hidden><b id="tipTitle"></b><span id="tipDef"></span></div>
 
 <script>
 'use strict';
@@ -395,7 +406,7 @@ function sceneA(m, s){
     <text x="${W}" y="131" class="cap" text-anchor="end">${ramUsed}</text>
     <rect x="0" y="138" width="${W}" height="52" fill="#fcf4e9" stroke="#a4551a" stroke-width="1.4"/>
     ${ramTiles}
-    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">the whole model fits in the 24 GB card, so nothing lives in RAM</text>` : (ramFillW > 190 ? `<text x="13" y="169" class="tank">${f(s.cpuGB, 2)} GB of weights</text>` : '')}
+    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">Nothing in RAM</text>` : (ramFillW > 190 ? `<text x="13" y="169" class="tank">${f(s.cpuGB, 2)} GB of weights</text>` : '')}
 
     <text x="0" y="212" class="kv">${kv}</text>
   </g>`;
@@ -539,6 +550,7 @@ function paintBlock(m, s, i){
     ? `${m.experts} experts &rarr; ${m.topK} routed + ${m.shared} shared`
     : `dense FFN, ${m.ffn.toLocaleString('en-US')} wide`;
   $('bhead').innerHTML = `layer ${i} of ${m.blocks} &middot; <tspan class="mut">${what} &middot; weights in ${inGpu ? 'VRAM' : 'RAM'}</tspan>`;
+  annotate($('bhead'));
   $('bmeta').textContent = inGpu ? 'GPU' : 'CPU';
 
   const pGpu = s.gpuBlocks ? Math.min(1, (i + 1) / s.gpuBlocks) : 0;
@@ -591,19 +603,215 @@ function setModel(i){
   state.last = 0;
   paintBlock(m, s, state.block);
 
+  [ $('facts'), $('why'), $('scene'), $('tabs'), $('sub'), $('src'), document.querySelector('.mast-top') ]
+    .forEach((el) => { if (el) annotate(el); });
+
   cancelAnimationFrame(state.raf);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches){
     state.raf = requestAnimationFrame(frame);
   }
 }
 
-setModel(0);
-
 /* ---------------------------------------------------------------- glossary */
 const glossDlg = $('glossary');
 $('glossBtn').addEventListener('click', () => glossDlg.showModal());
 $('glossClose').addEventListener('click', () => glossDlg.close());
 glossDlg.addEventListener('click', (e) => { if (e.target === glossDlg) glossDlg.close(); });
+
+/* Definitions come straight from the glossary dialog, so the dialog is the
+   single source of truth. Terms below map the words used across the UI to
+   the matching <dt> entry. Longer patterns first so "shared expert" wins
+   over "expert" and "read per token" wins over "token". */
+const GLOSSARY = {};
+document.querySelectorAll('#glossary .gterm').forEach((g) => {
+  GLOSSARY[g.querySelector('dt').textContent.trim()] = g.querySelector('dd').textContent.trim();
+});
+
+const TERMS = [
+  ['KV cache', 'kv\\s+cache'],
+  ['Read per token', 'read\\s+per\\s+token'],
+  ['Shared expert', 'shared\\s+experts?'],
+  ['Mixture of experts (MoE)', 'mixture\\s+of\\s+experts'],
+  ['Mixture of experts (MoE)', 'moe'],
+  ['Feed-forward network (FFN)', 'feed-forward\\s+networks?'],
+  ['Feed-forward network (FFN)', 'ffn'],
+  ['Transformer layer', 'transformer\\s+layers?'],
+  ['Recurrent layer', 'recurrent(\\s+layers?)?'],
+  ['Active parameters', 'active\\s+parameters?'],
+  ['Active parameters', 'active'],
+  ['Context length', 'context(\\s+length)?'],
+  ['Vision projector', 'vision(\\s+projector)?'],
+  ['Quantization', 'quantization'],
+  ['Quantization', 'q4_k_[ms]'],
+  ['Quantization', 'fp16'],
+  ['Parameters', 'parameters?'],
+  ['Dense model', 'dense(\\s+models?)?'],
+  ['Expert', 'experts?'],
+  ['Router', 'routers?'],
+  ['Top-k', 'top[-\\s]k'],
+  ['Top-k', 'top[-\\s]\\d+'],
+  ['Attention', 'attention'],
+  ['Weights', 'weights?'],
+  ['Token', 'tokens?'],
+  ['VRAM', 'vram'],
+  ['RAM', 'ram']
+].sort((a, b) => b[1].length - a[1].length);
+
+const TERM_RE = new RegExp('(?<![\\w-])(' + TERMS.map((t) => t[1]).join('|') + ')(?![\\w-])', 'gi');
+const TERM_DT = new Map();
+function dtFor(src){
+  const k = src.toLowerCase();
+  if (TERM_DT.has(k)) return TERM_DT.get(k);
+  const hit = TERMS.find((t) => new RegExp('^' + t[1] + '$', 'i').test(src));
+  const dt = hit ? hit[0] : null;
+  TERM_DT.set(k, dt);
+  return dt;
+}
+
+/* Wrap every glossary word inside root in a .term element. Text nodes only,
+   so existing SVG tspans and spans keep their markup. */
+function annotate(root){
+  if (!root) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(n){
+      const p = n.parentElement;
+      if (!p || p.closest('.term') || n.nodeValue.trim() === '') return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach((n) => {
+    const text = n.nodeValue;
+    TERM_RE.lastIndex = 0;
+    if (!TERM_RE.test(text)) return;
+    TERM_RE.lastIndex = 0;
+    const svg = n.parentElement.namespaceURI === 'http://www.w3.org/2000/svg';
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while ((m = TERM_RE.exec(text))){
+      if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const dt = dtFor(m[0]);
+      if (dt){
+        const el = svg ? document.createElementNS('http://www.w3.org/2000/svg', 'tspan') : document.createElement('span');
+        el.setAttribute('class', 'term');
+        el.setAttribute('data-dt', dt);
+        el.setAttribute('tabindex', '0');
+        el.textContent = m[0];
+        frag.appendChild(el);
+      } else {
+        frag.appendChild(document.createTextNode(m[0]));
+      }
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    n.parentNode.replaceChild(frag, n);
+  });
+  const svgRef = root.ownerSVGElement || (root.namespaceURI === SVG_NS ? root : null);
+  if (svgRef) underlineSvg(root, svgRef);
+}
+
+/* Chrome ignores text-decoration-style on SVG text, so draw the dashed
+   underline as a path under each tspan.term, in the SVG's user units. */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function underlineSvg(root, svgRef){
+  if (root.__ulines) root.__ulines.forEach((p) => p.remove());
+  root.__ulines = [];
+  let g = svgRef.querySelector('#ulines');
+  if (!g){
+    g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('id', 'ulines');
+    g.setAttribute('pointer-events', 'none');
+    svgRef.appendChild(g);
+  }
+  const terms = (root.querySelectorAll ? [...root.querySelectorAll('tspan.term')] : []);
+  if (root.matches && root.matches('tspan.term')) terms.push(root);
+  const inv = svgRef.getScreenCTM();
+  if (!inv) return;
+  const toRoot = inv.inverse();
+  terms.forEach((t) => {
+    const s = t.getScreenCTM();
+    if (!s) return;
+    const m = toRoot.multiply(s);
+    const n = t.getNumberOfChars();
+    if (!n) return;
+    const p0 = t.getStartPositionOfChar(0);
+    const p1 = t.getEndPositionOfChar(n - 1);
+    if (!p0 || !p1) return;
+    const a = new DOMPoint(p0.x, p0.y + 2.6).matrixTransform(m);
+    const b = new DOMPoint(p1.x, p1.y + 2.6).matrixTransform(m);
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', `M${a.x.toFixed(2)} ${a.y.toFixed(2)} H${b.x.toFixed(2)}`);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#7d7d70');
+    path.setAttribute('stroke-width', '1');
+    path.setAttribute('stroke-dasharray', '2.5 2');
+    g.appendChild(path);
+    t.__uline = path;
+    root.__ulines.push(path);
+  });
+}
+
+/* tooltip */
+const tipEl = $('tip'), tipTitle = $('tipTitle'), tipDef = $('tipDef');
+let tipFor = null, tipPinned = null, tipLine = null;
+
+function showTip(el){
+  const dt = el.getAttribute('data-dt');
+  if (!dt || !GLOSSARY[dt]) return;
+  if (tipLine) tipLine.setAttribute('stroke', '#7d7d70');
+  tipFor = el;
+  tipLine = el.__uline || null;
+  if (tipLine) tipLine.setAttribute('stroke', '#a3241a');
+  tipTitle.textContent = dt;
+  tipDef.textContent = GLOSSARY[dt];
+  tipEl.hidden = false;
+  const r = el.getBoundingClientRect();
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let x = r.left + r.width / 2 - w / 2;
+  x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
+  let y = r.top - h - 8;
+  if (y < 8) y = r.bottom + 8;
+  tipEl.style.left = Math.round(x) + 'px';
+  tipEl.style.top = Math.round(y) + 'px';
+}
+function hideTip(){
+  tipFor = null;
+  tipPinned = null;
+  if (tipLine) tipLine.setAttribute('stroke', '#7d7d70');
+  tipLine = null;
+  tipEl.hidden = true;
+}
+const termFrom = (e) => (e.target && e.target.closest ? e.target.closest('.term') : null);
+
+document.addEventListener('mouseover', (e) => {
+  const t = termFrom(e);
+  if (t && t !== tipFor) showTip(t);
+});
+document.addEventListener('mouseout', (e) => {
+  const t = termFrom(e);
+  if (t && t === tipFor && t !== tipPinned) hideTip();
+});
+document.addEventListener('click', (e) => {
+  const t = termFrom(e);
+  if (t){
+    if (tipPinned === t) hideTip();
+    else { showTip(t); tipPinned = t; }
+  } else if (tipPinned) hideTip();
+});
+document.addEventListener('focusin', (e) => {
+  const t = termFrom(e);
+  if (t) showTip(t);
+});
+document.addEventListener('focusout', (e) => {
+  const t = termFrom(e);
+  if (t && t === tipFor && t !== tipPinned) hideTip();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+window.addEventListener('resize', hideTip);
+window.addEventListener('scroll', hideTip, true);
+
+setModel(0);
 </script>
 </body>
 </html>
