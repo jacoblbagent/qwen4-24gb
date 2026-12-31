@@ -525,8 +525,14 @@ function tileRow(x0, wTotal, n, opts){
     return `<rect x="${f(x0)}" y="${y}" width="${f(wTotal)}" height="${h}" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="1"/>`;
   }
   let out = '';
+  /* Layer numbers sit on the tiles when the slot is wide enough, so the tile
+     count reads as layer indices like the strip in section 02. */
+  const numFs = Math.max(7, Math.min(10, slot * 0.55));
   for (let i = 0; i < n; i++){
-    out += `<rect x="${f(x0 + i * slot + 1)}" y="${y}" width="${f(slot - 2)}" height="${h}" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="1"/>`;
+    const x = x0 + i * slot + 1, w = slot - 2;
+    out += `<rect x="${f(x)}" y="${y}" width="${f(w)}" height="${h}" fill="${opts.fill}" stroke="${opts.stroke}" stroke-width="1"/>`;
+    if (opts.start != null && w >= 9)
+      out += `<text x="${f(x + w / 2)}" y="${f(y + h / 2 + numFs * 0.35)}" text-anchor="middle" class="tnum${opts.ram ? ' r' : ''}" style="font-size:${f(numFs, 1)}px">${opts.start + i}</text>`;
   }
   return out;
 }
@@ -534,14 +540,14 @@ function tileRow(x0, wTotal, n, opts){
 function sceneA(m, s){
   const gpuFillW = W * Math.min(1, s.gpuGB / SYS.vram);
   const ramFillW = W * Math.min(1, s.cpuGB / SYS.ram);
-  const gpuTiles = tileRow(0, gpuFillW, s.gpuBlocks, { y: 58, h: 44, fill: '#c6dedb', stroke: '#1c6672' });
-  const ramTiles = tileRow(0, ramFillW, s.cpuBlocks, { y: 142, h: 44, fill: '#efd9bc', stroke: '#a4551a' });
+  const gpuTiles = tileRow(0, gpuFillW, s.gpuBlocks, { y: 58, h: 44, fill: '#c6dedb', stroke: '#1c6672', start: 0 });
+  const ramTiles = tileRow(0, ramFillW, s.cpuBlocks, { y: 142, h: 44, fill: '#efd9bc', stroke: '#a4551a', start: s.gpuBlocks, ram: true });
   /* Units: GB is binary (1024^3 bytes) the way ollama ps prints it, and one
      tile is one transformer layer. Every number in this card says so on hover. */
   const unit = 'GB is binary, 1024^3 bytes, as ollama ps prints it.';
-  const gpuDef = `${f(s.gpuGB, 2)} GB of weights in ${s.gpuBlocks} of the ${m.blocks} transformer layers: one tile per layer, drawn across ${f(s.gpuGB / SYS.vram * 100, 0)}% of the 24 GB card. ${unit}`;
+  const gpuDef = `${f(s.gpuGB, 2)} GB of weights in ${s.gpuBlocks} of the ${m.blocks} transformer layers: one tile per layer numbered by layer index, drawn across ${f(s.gpuGB / SYS.vram * 100, 0)}% of the 24 GB card. ${unit}`;
   const ramDef = s.cpuBlocks
-    ? `${f(s.cpuGB, 2)} GB of weights in ${s.cpuBlocks} of the ${m.blocks} transformer layers: one tile per layer, drawn across ${f(s.cpuGB / SYS.ram * 100, 0)}% of the 61 GB RAM. ${unit}`
+    ? `${f(s.cpuGB, 2)} GB of weights in ${s.cpuBlocks} of the ${m.blocks} transformer layers: one tile per layer numbered by layer index, drawn across ${f(s.cpuGB / SYS.ram * 100, 0)}% of the 61 GB RAM. ${unit}`
     : `${m.blocks} layers all fit in VRAM, so nothing is offloaded to RAM.`;
   const gpuUsed = s.gpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing';
   const ramUsed = s.cpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing offloaded';
@@ -560,13 +566,12 @@ function sceneA(m, s){
     <text x="${W}" y="46" class="cap" text-anchor="end">${gpuUsed}</text>
     <rect x="0" y="54" width="${W}" height="52" fill="#f5f9f7" stroke="#1c6672" stroke-width="1.4"/>
     <g class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${gpuTiles}</g>
-    ${gpuFillW > 190 ? `<text x="13" y="85" class="tank"><tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB of weights</tspan></text>` : ''}
 
     <text x="0" y="131" class="cap"><tspan class="lbl ram">CPU</tspan> &middot; 61 GB RAM</text>
     <text x="${W}" y="131" class="cap" text-anchor="end">${ramUsed}</text>
     <rect x="0" y="138" width="${W}" height="52" fill="#fcf4e9" stroke="#a4551a" stroke-width="1.4"/>
     <g class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${ramTiles}</g>
-    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">Nothing in RAM</text>` : (ramFillW > 190 ? `<text x="13" y="169" class="tank"><tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB of weights</tspan></text>` : '')}
+    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">Nothing in RAM</text>` : ''}
 
     <text x="0" y="212" class="kv">${kv}</text>
   </g>`;
