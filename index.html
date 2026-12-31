@@ -592,7 +592,7 @@ function sceneB(m, s){
     const label = (tw >= 15 || i % 8 === 0)
       ? `<text x="${f(x + tw / 2)}" y="${y0 + th / 2 + 3.5}" text-anchor="middle" class="tnum${inGpu ? '' : ' r'}">${i}</text>`
       : '';
-    tiles += `<g class="tile term" data-i="${i}" data-tip-title="Layer ${i} of ${m.blocks}" data-tip-def="One transformer layer, drawn as one tile. Its weights sit in ${inGpu ? 'VRAM' : 'RAM'} and make up ${f(m.weightsGB / m.blocks, 2)} GB of the model.">` +
+    tiles += `<g class="tile" data-i="${i}">` +
       `<rect x="${f(x)}" y="${y0}" width="${f(tw)}" height="${th}" fill="${inGpu ? '#c6dedb' : '#efd9bc'}" stroke="${inGpu ? '#1c6672' : '#a4551a'}" stroke-width="1"/>` +
       label + `</g>`;
   }
