@@ -109,6 +109,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .ltile text{font-family:var(--mono);text-anchor:middle}
 #moeScene .ltile .lnum{font-size:7.5px;fill:var(--ink2)}
 #moeScene .ltile .lexp{font-size:9.5px;fill:var(--ink3)}
+#moeScene .ltile{cursor:pointer}
+#moeScene .ltile:hover rect{stroke:var(--gpu);stroke-width:1.6}
+#moeScene .ltile:focus-visible{outline:none}
+#moeScene .ltile:focus-visible rect{stroke:var(--red);stroke-width:2}
 #moeScene .ltile.cur rect{fill:var(--gpu);stroke:#0e4b55;stroke-width:1.4}
 #moeScene .ltile.cur .lnum{fill:#d7ecef}
 #moeScene .ltile.cur .lexp{fill:#f4f1e8;font-weight:500}
@@ -918,7 +922,7 @@ function moeSceneHTML(m, s){
   let layerTiles = '';
   for (let i = 0; i < m.blocks; i++){
     const x = tx0 + i * (tw + tg);
-    layerTiles += `<g class="ltile" data-l="${i}">` +
+    layerTiles += `<g class="ltile" data-l="${i}" role="button" tabindex="0" aria-label="Go to layer ${i}">` +
       `<rect x="${f(x)}" y="${ty}" width="${tw}" height="${th}" rx="1.5"/>` +
       `<text class="lnum" x="${f(x + tw / 2)}" y="${ty + 11}">${i}</text>` +
       `<text class="lexp" x="${f(x + tw / 2)}" y="${ty + 27}"></text></g>`;
@@ -1259,8 +1263,18 @@ $('scene').addEventListener('keydown', (e) => {
   }
 });
 
-/* clicking an expert cell in the moe grid opens the watch panel */
+/* clicking a layer tile jumps the walk to that layer, paused at its router */
+function gotoMoeLayer(l){
+  const m = MODELS[state.mi], s = stats(m), st = state.moe;
+  if (state.view !== 'moe' || !(l >= 0 && l < m.blocks)) return;
+  setMoePaused(true);
+  st.layer = l;
+  st.phase = 0;
+  paintMoe(m, s);
+}
 $('moeScene').addEventListener('click', (e) => {
+  const tile = e.target && e.target.closest ? e.target.closest('.ltile') : null;
+  if (tile){ gotoMoeLayer(+tile.dataset.l); return; }
   const g = e.target && e.target.closest ? e.target.closest('.mcell') : null;
   if (!g) return;
   const st = state.moe;
@@ -1271,6 +1285,14 @@ $('moeScene').addEventListener('click', (e) => {
   paintMoe(MODELS[state.mi], stats(MODELS[state.mi]));
   /* freeze the walk so the selected expert can be inspected */
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setMoePaused(true);
+});
+$('moeScene').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const tile = e.target && e.target.closest ? e.target.closest('.ltile') : null;
+  if (!tile) return;
+  e.preventDefault();
+  e.stopPropagation(); /* keep space from also toggling pause */
+  gotoMoeLayer(+tile.dataset.l);
 });
 $('watchClose').addEventListener('click', () => {
   const st = state.moe;
@@ -1352,7 +1374,7 @@ $('moePause').addEventListener('click', () => {
 });
 /* clicking the plate background also toggles pause; cell clicks pause to inspect */
 document.querySelector('.moe-plate').addEventListener('click', (e) => {
-  if (e.target.closest && e.target.closest('.mcell, .watch')) return;
+  if (e.target.closest && e.target.closest('.mcell, .watch, .ltile')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   setMoePaused(!state.moePaused);
 });

@@ -27,7 +27,8 @@ background, ink rules, teal for VRAM and burnt orange for RAM.
   opens a full-width detail of one MoE layer: a strip above the router and
   expert grid shows all 41 transformer layers with the active layer highlighted;
   each layer's top expert for the current token appears when the walk reaches
-  that layer, then a next-token slot
+  that layer, any layer tile can be clicked (or focused and Entered) to jump
+  the walk to that layer paused at its router, then a next-token slot
   that reveals an example token only after layer 40 finishes, then a router with the 256-score heatmap, the top-8 score list and their sum, a 16x16 grid of numbered
   experts with the top 8 selected, and a weighted sum of the 8 expert outputs,
   plus a weighted-vs-equal bar showing how the weights shape the output.
