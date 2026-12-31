@@ -101,6 +101,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .boxs{font-family:var(--mono);font-size:10.5px;fill:var(--ink2)}
 #moeScene .mbox{fill:var(--sheet);stroke:var(--ink);stroke-width:1.4}
 #moeScene .mbox.done{stroke:var(--gpu);stroke-width:2}
+/* layer flow strip above the router and expert grid */
+#moeScene .strip-box{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
+#moeScene .strip-title{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.09em;fill:var(--ink)}
+#moeScene .strip-sub{font-family:var(--mono);font-size:9.5px;fill:var(--ink2)}
+#moeScene .ltile rect{fill:#efe9da;stroke:#cbc4b1;stroke-width:1}
+#moeScene .ltile text{font-family:var(--mono);text-anchor:middle}
+#moeScene .ltile .lnum{font-size:7.5px;fill:var(--ink2)}
+#moeScene .ltile .lexp{font-size:9.5px;fill:var(--ink3)}
+#moeScene .ltile.cur rect{fill:var(--gpu);stroke:#0e4b55;stroke-width:1.4}
+#moeScene .ltile.cur .lnum{fill:#d7ecef}
+#moeScene .ltile.cur .lexp{fill:#f4f1e8;font-weight:500}
 #moeScene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 #moeScene .arrow{stroke:var(--ink2);stroke-width:1.5;fill:none}
 #moeScene .hcell rect{fill:var(--gpu)}
@@ -307,8 +318,8 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
   <section class="moe-view" id="moeView" hidden>
     <div class="moe-col">
       <div class="moe-plate">
-        <svg id="moeScene" viewBox="0 56 1240 564" preserveAspectRatio="xMidYMid meet" role="img"
-             aria-label="One mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and one router card listing each top expert's score and renormalized routing weight."></svg>
+        <svg id="moeScene" viewBox="0 0 1240 650" preserveAspectRatio="xMidYMid meet" role="img"
+             aria-label="All 41 transformer layers with the top expert per layer, above one mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and one router card listing each top expert's score and renormalized routing weight."></svg>
         <div class="watch" id="watchPanel" role="region" aria-label="Watched expert" hidden>
           <div class="watch-head">
             <span>Watch expert</span>
@@ -883,9 +894,27 @@ function moeSceneHTML(m, s){
       `<text x="${x + 12.5}" y="${y + 15.6}" text-anchor="middle">${i}</text></g>`;
   }
 
+  /* one tile per transformer layer, top expert for the current token, current layer highlighted */
+  const tw = 25.4, tg = 2.55, tx0 = 48.3, ty = 34, th = 36;
+  let layerTiles = '';
+  for (let i = 0; i < m.blocks; i++){
+    const x = tx0 + i * (tw + tg);
+    layerTiles += `<g class="ltile" data-l="${i}">` +
+      `<rect x="${f(x)}" y="${ty}" width="${tw}" height="${th}" rx="1.5"/>` +
+      `<text class="lnum" x="${f(x + tw / 2)}" y="${ty + 11}">${i}</text>` +
+      `<text class="lexp" x="${f(x + tw / 2)}" y="${ty + 27}"></text></g>`;
+  }
+
   return `<defs>
       <marker id="marr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4b4f49"/></marker>
     </defs>
+    <g id="layerStrip">
+      <rect class="strip-box" x="30" y="6" width="1180" height="82"/>
+      <text class="strip-title" x="42" y="24">All ${m.blocks} transformer layers</text>
+      <text class="strip-sub" x="1198" y="24" text-anchor="end">top expert per layer &middot; token <tspan id="stripToken">0</tspan></text>
+      ${layerTiles}
+    </g>
+    <g transform="translate(0 30)">
     <text x="562" y="82" class="cap">${m.experts} routed experts per layer</text>
     <text x="1046" y="82" class="cap" text-anchor="end">top ${m.topK} highlighted &middot; cell color = router score</text>
     <rect class="zone" x="562" y="92" width="484" height="484"/>
@@ -902,7 +931,8 @@ function moeSceneHTML(m, s){
     <path class="rule" d="M210 490 H518"/>
     <text id="moeTopSum" class="rsum noann" x="210" y="514"></text>
     <text id="moeReno" class="boxs" x="210" y="536">top ${m.topK} scores renormalized to weights</text>
-    <text id="moeRenoEx" class="boxs" x="210" y="556">one linear projection per token</text>`;
+    <text id="moeRenoEx" class="boxs" x="210" y="556">one linear projection per token</text>
+    </g>`;
 }
 
 function renderMoe(m, s){
@@ -965,6 +995,24 @@ function paintMoe(m, s){
   if (ph) ph.innerHTML = MOE_PHASES[P];
   const ly = $('moeLayer');
   if (ly) ly.textContent = `layer ${st.layer} of ${m.blocks} \u00b7 token ${st.token}`;
+
+  /* layer strip: every layer's top expert for the current token, current layer lit */
+  const strip = $('layerStrip');
+  if (strip){
+    if (st.stripModel !== m.key || st.stripToken !== st.token || !st.stripTop || st.stripTop.length !== m.blocks){
+      st.stripModel = m.key;
+      st.stripToken = st.token;
+      st.stripTop = Array.from({ length: m.blocks }, (_, l) => moeRoute(m, l, st.token).top[0].i);
+    }
+    strip.querySelectorAll('.ltile').forEach((g) => {
+      const l = +g.dataset.l;
+      g.classList.toggle('cur', l === st.layer);
+      const exp = g.querySelector('.lexp');
+      if (exp) exp.textContent = `e${st.stripTop[l]}`;
+    });
+    const tokEl = $('stripToken');
+    if (tokEl) tokEl.textContent = st.token;
+  }
 
   document.querySelectorAll('#moeScene .rrow').forEach((g) => {
     const k = +g.dataset.k;
