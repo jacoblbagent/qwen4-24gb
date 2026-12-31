@@ -52,7 +52,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .model-opt:hover{background:rgba(22,25,28,.05)}
 .model-opt[aria-selected="true"]{background:var(--ink);color:var(--sheet)}
 .model-opt .n{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:11px;white-space:nowrap}
-.model-opt .n .k{font-size:9px;letter-spacing:.12em;color:var(--ink3)}
+.model-opt .n .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model-opt .n .k{font-size:9px;letter-spacing:.12em;color:var(--ink3);flex:0 0 auto}
 .model-opt[aria-selected="true"] .n .k{color:#8f9492}
 .model-opt .s{font-size:9.5px;color:var(--ink3);white-space:nowrap}
 .model-opt[aria-selected="true"] .s{color:#b4b2a4}
@@ -406,13 +407,19 @@ function renderTabs(){
       ? `MoE &middot; ${f(m.params, 1)}B &middot; ${f(m.active, 1)}B active`
       : `dense &middot; ${f(m.params, 1)}B`;
     return `<button class="model-opt" role="option" aria-selected="${sel}" data-mi="${i}" tabindex="-1">
-      <span class="n">${m.name}<span class="k">${String(i + 1).padStart(2, '0')}</span></span>
+      <span class="n"><span class="nm">${m.name}</span><span class="k">${String(i + 1).padStart(2, '0')}</span></span>
       <span class="s">${s} &middot; ${f(m.sizeGB, 2)} GB</span>
     </button>`;
   }).join('');
   menu.querySelectorAll('.model-opt').forEach((b) => {
-    b.addEventListener('click', () => { closeModelMenu(); setModel(+b.dataset.mi); });
+    /* stop the click before the document handler sees a detached target and closes the menu */
+    b.addEventListener('click', (e) => { e.stopPropagation(); setModel(+b.dataset.mi); });
   });
+  /* keep the menu open across a pick, focus landing on the selected option */
+  if (!menu.hidden){
+    const cur = menu.querySelector('.model-opt[aria-selected="true"]') || menu.firstElementChild;
+    if (cur) cur.focus();
+  }
 }
 
 function openModelMenu(){
