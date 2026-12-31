@@ -112,6 +112,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .ltile.cur rect{fill:var(--gpu);stroke:#0e4b55;stroke-width:1.4}
 #moeScene .ltile.cur .lnum{fill:#d7ecef}
 #moeScene .ltile.cur .lexp{fill:#f4f1e8;font-weight:500}
+/* next-token slot after layer 40; value appears only once every layer has run */
+#moeScene .otoken rect{fill:#f6f2e7;stroke:#cbc4b1;stroke-width:1;stroke-dasharray:2 2}
+#moeScene .otoken .otok-label{font-family:var(--mono);font-size:7.5px;fill:var(--ink2);text-anchor:middle}
+#moeScene .otoken .otok-word{font-family:var(--serif);font-weight:600;font-size:14px;fill:var(--sheet);text-anchor:middle;opacity:0}
+#moeScene .otoken .otok-arrow{opacity:0}
+#moeScene .otoken.on rect{fill:var(--ink);stroke:var(--ink);stroke-width:1.4;stroke-dasharray:none}
+#moeScene .otoken.on .otok-label{fill:#d7d4c8}
+#moeScene .otoken.on .otok-word{opacity:1}
+#moeScene .otoken.on .otok-arrow{opacity:1}
 #moeScene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 #moeScene .arrow{stroke:var(--ink2);stroke-width:1.5;fill:none}
 #moeScene .hcell rect{fill:var(--gpu)}
@@ -319,7 +328,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
     <div class="moe-col">
       <div class="moe-plate">
         <svg id="moeScene" viewBox="0 0 1240 650" preserveAspectRatio="xMidYMid meet" role="img"
-             aria-label="All 41 transformer layers with the top expert per layer, above one mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and one router card listing each top expert's score and renormalized routing weight."></svg>
+             aria-label="All 41 transformer layers with the top expert per layer and an example next token after layer 40, above one mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and one router card listing each top expert's score and renormalized routing weight."></svg>
         <div class="watch" id="watchPanel" role="region" aria-label="Watched expert" hidden>
           <div class="watch-head">
             <span>Watch expert</span>
@@ -894,8 +903,9 @@ function moeSceneHTML(m, s){
       `<text x="${x + 12.5}" y="${y + 15.6}" text-anchor="middle">${i}</text></g>`;
   }
 
-  /* one tile per transformer layer, top expert for the current token, current layer highlighted */
-  const tw = 25.4, tg = 2.55, tx0 = 48.3, ty = 34, th = 36;
+  /* one tile per transformer layer, top expert for the current token, current layer highlighted;
+     the next-token slot sits after layer 40 and lights only when the final phase runs */
+  const tw = 23.7, tg = 2.0, tx0 = 42, ty = 34, th = 36;
   let layerTiles = '';
   for (let i = 0; i < m.blocks; i++){
     const x = tx0 + i * (tw + tg);
@@ -913,6 +923,12 @@ function moeSceneHTML(m, s){
       <text class="strip-title" x="42" y="24">All ${m.blocks} transformer layers</text>
       <text class="strip-sub" x="1198" y="24" text-anchor="end">top expert per layer &middot; token <tspan id="stripToken">0</tspan></text>
       ${layerTiles}
+      <g id="outToken" class="otoken">
+        <path class="arrow otok-arrow" d="M1097 52 H1111" marker-end="url(#marr)"/>
+        <rect x="1117" y="${ty}" width="81" height="${th}" rx="1.5"/>
+        <text class="otok-label" x="1157.5" y="${ty + 11}">next token</text>
+        <text class="otok-word" x="1157.5" y="${ty + 30}">the</text>
+      </g>
     </g>
     <g transform="translate(0 30)">
     <text x="562" y="82" class="cap">${m.experts} routed experts per layer</text>
@@ -944,8 +960,14 @@ function renderMoe(m, s){
 const MOE_PHASES = [
   '01 &middot; router scores all 256 experts and keeps the top 8',
   '02 &middot; top 8 selected: 8 of 256 routed experts',
-  '03 &middot; the 8 selected experts run, each scaled by its weight'
+  '03 &middot; the 8 selected experts run, each scaled by its weight',
+  '04 &middot; layer 40 complete: final projection scores the vocabulary and samples one next token'
 ];
+
+/* only the last layer has the token-generation phase */
+function moeMaxPhase(m, layer){
+  return layer === m.blocks - 1 ? 3 : 2;
+}
 
 /* watch-expert panel: live readout for the clicked grid cell */
 function paintWatch(m, R, selSet, P){
@@ -1013,6 +1035,8 @@ function paintMoe(m, s){
     const tokEl = $('stripToken');
     if (tokEl) tokEl.textContent = st.token;
   }
+  const out = $('outToken');
+  if (out) out.classList.toggle('on', st.layer === m.blocks - 1 && P >= 3);
 
   document.querySelectorAll('#moeScene .rrow').forEach((g) => {
     const k = +g.dataset.k;
@@ -1102,7 +1126,7 @@ function moeFrame(now){
   if (st.acc >= 1800){
     st.acc = 0;
     st.phase++;
-    if (st.phase > 2){
+    if (st.phase > moeMaxPhase(m, st.layer)){
       st.phase = 0;
       st.layer++;
       if (st.layer >= m.blocks){ st.layer = 0; st.token++; }
@@ -1250,15 +1274,20 @@ function stepMoe(dir){
   const m = MODELS[state.mi], s = stats(m), st = state.moe;
   if (state.view !== 'moe') return;
   setMoePaused(true);
-  st.phase += dir;
-  if (st.phase > 2){
-    st.phase = 0;
-    st.layer++;
-    if (st.layer >= m.blocks){ st.layer = 0; st.token++; }
-  } else if (st.phase < 0){
-    st.phase = 2;
-    st.layer--;
-    if (st.layer < 0){ st.layer = m.blocks - 1; st.token = Math.max(0, st.token - 1); }
+  if (dir > 0){
+    st.phase++;
+    if (st.phase > moeMaxPhase(m, st.layer)){
+      st.phase = 0;
+      st.layer++;
+      if (st.layer >= m.blocks){ st.layer = 0; st.token++; }
+    }
+  } else {
+    st.phase--;
+    if (st.phase < 0){
+      st.layer--;
+      if (st.layer < 0){ st.layer = m.blocks - 1; st.token = Math.max(0, st.token - 1); }
+      st.phase = moeMaxPhase(m, st.layer);
+    }
   }
   paintMoe(m, s);
 }
