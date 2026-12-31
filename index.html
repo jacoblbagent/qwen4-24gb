@@ -912,8 +912,7 @@ function renderMoe(m, s){
 const MOE_PHASES = [
   '01 &middot; router scores all 256 experts and keeps the top 8',
   '02 &middot; top 8 selected: 8 of 256 routed experts',
-  '03 &middot; the 8 selected experts run, each scaled by its weight',
-  '04 &middot; weighted sum: output added to the token, next layer'
+  '03 &middot; the 8 selected experts run, each scaled by its weight'
 ];
 
 /* watch-expert panel: live readout for the clicked grid cell */
@@ -1035,7 +1034,7 @@ function paintMoe(m, s){
   });
 
   const sb = $('moeRouteBox');
-  if (sb) sb.classList.toggle('done', P >= 3);
+  if (sb) sb.classList.toggle('done', P >= 2);
   paintWatch(m, R, selSet, P);
 }
 
@@ -1050,7 +1049,7 @@ function moeFrame(now){
   if (st.acc >= 900){
     st.acc = 0;
     st.phase++;
-    if (st.phase > 3){
+    if (st.phase > 2){
       st.phase = 0;
       st.layer++;
       if (st.layer >= m.blocks){ st.layer = 0; st.token++; }
@@ -1199,12 +1198,12 @@ function stepMoe(dir){
   if (state.view !== 'moe') return;
   setMoePaused(true);
   st.phase += dir;
-  if (st.phase > 3){
+  if (st.phase > 2){
     st.phase = 0;
     st.layer++;
     if (st.layer >= m.blocks){ st.layer = 0; st.token++; }
   } else if (st.phase < 0){
-    st.phase = 3;
+    st.phase = 2;
     st.layer--;
     if (st.layer < 0){ st.layer = m.blocks - 1; st.token = Math.max(0, st.token - 1); }
   }
