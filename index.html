@@ -1011,17 +1011,21 @@ function paintMoe(m, s){
     g.classList.toggle('run', !!hit && P >= 2);
     g.classList.toggle('watch', i === st.watched);
     /* full 256-cell score heat on the grid, dimmed once the top-k are picked;
-       picks switch to the weight ramp as soon as they are selected, not at the
-       weighted-sum phase, so there is no even-colored step in between */
+       picks hold one even teal while they only have scores, then switch to the
+       weight ramp as soon as weights populate */
     const cellRect = g.querySelector('rect');
     const cellText = g.querySelector('text');
     const rel = Math.min(1, R.scores[i] / maxS);
-    if (P >= 1 && hit){
+    if (P >= 2 && hit){
       /* stretch the weight range across the 8 selected so contrast is strong,
          with a teal floor so the weakest pick never reads as unselected */
       const t = 0.35 + 0.65 * Math.pow((hit.w - topMinW) / spanW, 0.8);
       cellRect.style.fill = scoreHeat(t);
       cellText.style.fill = t > 0.55 ? '#f4f1e8' : '#79766a';
+    } else if (P >= 1 && hit){
+      /* selected, scores only: one even teal from the .sel rule */
+      cellRect.style.fill = '';
+      cellText.style.fill = '';
     } else {
       const t = P === 0 ? 0.16 + 0.84 * Math.pow(rel, 1.5) : 0.06 + 0.34 * Math.pow(rel, 1.5);
       cellRect.style.fill = scoreHeat(t);
