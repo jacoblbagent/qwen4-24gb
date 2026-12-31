@@ -71,13 +71,21 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .moe-view{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:12px 28px 8px}
 .moe-view[hidden],.main[hidden]{display:none}
 .moe-col{min-width:0;min-height:0;display:flex;flex-direction:column}
-.moe-side{min-width:0;min-height:0;overflow:hidden;padding-top:2px}
+.moe-side{min-width:0;min-height:0;overflow:auto;padding-top:2px}
 .moe-side .num{color:var(--red)}
 .moe-model{margin:0;font-family:var(--mono);font-size:10.5px;line-height:1.55;color:var(--ink2)}
 /* live readout: phase line and layer/token counter under a hairline */
 .moe-status{margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:6px}
 .moe-phase{margin:0;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--ink)}
 .moe-layer{margin:0;font-family:var(--mono);font-size:10.5px;color:var(--ink2)}
+/* detail cards moved out of the scene into the sidebar */
+.moe-cards{margin-top:16px;display:flex;flex-direction:column;gap:14px}
+.side-card h3{font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.12em;color:var(--ink);margin:0 0 5px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
+.side-card .big{font-family:var(--serif);font-weight:600;font-size:20px;line-height:1.15;margin:0 0 4px;color:var(--ink)}
+.side-card .line{font-size:11.5px;line-height:1.45;margin:0;color:var(--ink2)}
+.wseg,.weq{display:flex;gap:1px;height:12px;margin:4px 0 8px}
+.wseg i{display:block;height:100%;width:0;background:var(--gpu)}
+.weq i{display:block;height:100%;flex:1;background:#cdc7b5}
 .moe-plate{
   flex:1 1 auto;min-height:0;display:flex;
   border:1.5px solid var(--ink);background-color:var(--sheet);
@@ -87,14 +95,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 }
 #moeScene{display:block;width:100%;height:100%;min-height:0}
 #moeScene text{font-family:var(--sans);fill:var(--ink)}
-#moeScene .sec{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.1em;fill:var(--ink2)}
-#moeScene .num{fill:var(--red)}
 #moeScene .cap{font-size:12.5px;fill:var(--ink2)}
-#moeScene .p{font-size:12.5px;fill:var(--ink2)}
-#moeScene .big{font-family:var(--serif);font-weight:600;font-size:25px;fill:var(--ink)}
 #moeScene .boxt{font-size:14px;font-weight:600;fill:var(--ink)}
 #moeScene .boxs{font-family:var(--mono);font-size:10.5px;fill:var(--ink2)}
-#moeScene .readout{font-size:13px;fill:var(--ink)}
 #moeScene .mbox{fill:var(--sheet);stroke:var(--ink);stroke-width:1.4}
 #moeScene .mbox.done{stroke:var(--gpu);stroke-width:2}
 #moeScene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
@@ -292,7 +295,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
   <section class="moe-view" id="moeView" hidden>
     <div class="moe-col">
       <div class="moe-plate">
-        <svg id="moeScene" viewBox="0 56 1240 744" preserveAspectRatio="xMidYMid meet" role="img"
+        <svg id="moeScene" viewBox="0 56 1240 564" preserveAspectRatio="xMidYMid meet" role="img"
              aria-label="One mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and a weighted sum of the 8 expert outputs."></svg>
       </div>
       <div class="legend">
@@ -302,13 +305,14 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
         <button class="gloss-btn" id="moePause" type="button">Pause</button>
       </div>
     </div>
-    <aside class="sheet moe-side">
+    <aside class="sheet moe-side" id="moeSide">
       <h2><span class="num">04</span> Mixture of Experts &mdash; One Layer, One Token</h2>
       <p class="moe-model" id="moeModel"></p>
       <div class="moe-status">
         <p class="moe-phase" id="moePhase"></p>
         <p class="moe-layer" id="moeLayer"></p>
       </div>
+      <div class="moe-cards" id="moeCards"></div>
     </aside>
   </section>
 </div>
@@ -796,19 +800,43 @@ function moeRoute(m, layer, token){
   return { scores, top, maxScore: order[0].s, topSum: tsum };
 }
 
-function moeCard(x, w, title, big, lines){
-  return `<g>
-    <text x="${x}" y="634" class="sec">${title}</text>
-    <line x1="${x}" y1="642" x2="${x + w - 1}" y2="642" stroke="#cbc4b1"/>
-    <text x="${x}" y="676" class="big">${big}</text>
-    ${lines.map((l, i) => `<text x="${x}" y="${704 + i * 20}" class="p">${l}</text>`).join('')}
-  </g>`;
+function moeSideHTML(m, s){
+  const perLayer = m.weightsGB / m.blocks;
+  const readLayerMB = (s.readGB / m.blocks) * 1000;
+  const cards = [
+    ['Read This Layer', `${f(readLayerMB, 1)} MB`,
+      [`${m.topK} routed experts + ${m.shared} shared expert`,
+       `${pct(m.topK / m.experts)} of the ${m.experts} routed experts`,
+       `layer weights ${f(perLayer, 2)} GB of ${f(m.weightsGB, 2)} GB`]],
+    ['Router', `${m.experts} scores`,
+      ['one linear projection per token',
+       `softmax over all ${m.experts}, keep the top ${m.topK}`,
+       'kept scores renormalized to weights']],
+    ['Weighted Sum', '&Sigma; weight &times; expert',
+      ['each selected expert returns a hidden vector',
+       'output = sum of weight &times; expert output',
+       'added to the token; next layer']]
+  ];
+  const card = ([title, big, lines]) => `<div class="side-card">
+      <h3>${title}</h3>
+      <p class="big">${big}</p>
+      ${lines.map((l) => `<p class="line">${l}</p>`).join('')}
+    </div>`;
+  const segs = (cls) => Array.from({ length: m.topK }, (_, k) =>
+    cls === 'wseg' ? `<i data-k="${k}"></i>` : `<i></i>`).join('');
+  return cards.map(card).join('') +
+    `<div class="side-card">
+      <h3>Weighted vs Equal</h3>
+      <p class="line">weighted (this token)</p>
+      <div class="wseg" id="wseg">${segs('wseg')}</div>
+      <p class="line">equal (1/${m.topK} each)</p>
+      <div class="weq" id="weq">${segs('weq')}</div>
+      <p class="line">Top experts carry more of the output.</p>
+      <p class="line">Equal sum would just average the 8.</p>
+    </div>`;
 }
 
 function moeSceneHTML(m, s){
-  const perLayerGB = m.weightsGB / m.blocks;
-  const readLayerMB = (s.readGB / m.blocks) * 1000;
-
   let heat = '';
   for (let i = 0; i < m.experts; i++){
     const x = 32 + (i % 16) * 10;
@@ -871,37 +899,13 @@ function moeSceneHTML(m, s){
     <text x="896" y="206" class="boxt">weighted sum</text>
     <text x="896" y="226" class="boxs">score &times; expert</text>
     ${rows}
-    <text x="896" y="476" class="boxs">weights sum to 1 &middot; output to next layer</text>
-
-    ${moeCard(16, 284, 'Read This Layer', `${f(readLayerMB, 1)} MB`,
-      [`${m.topK} routed experts + ${m.shared} shared expert`,
-       `${pct(m.topK / m.experts)} of the ${m.experts} routed experts`,
-       `layer weights ${f(perLayer, 2)} GB of ${f(m.weightsGB, 2)} GB`])}
-    ${moeCard(324, 284, 'Router', `${m.experts} scores`,
-      ['one linear projection per token',
-       `softmax over all ${m.experts}, keep the top ${m.topK}`,
-       'kept scores renormalized to weights'])}
-    ${moeCard(632, 284, 'Weighted Sum', '&Sigma; weight &times; expert',
-      ['each selected expert returns a hidden vector',
-       'output = sum of weight &times; expert output',
-       'added to the token; next layer'])}
-    <g>
-      <text x="940" y="634" class="sec">Weighted vs Equal</text>
-      <line x1="940" y1="642" x2="1223" y2="642" stroke="#cbc4b1"/>
-      <text x="940" y="662" class="boxs">weighted (this token)</text>
-      <g id="wseg">${Array.from({ length: m.topK }, (_, k) =>
-        `<rect data-k="${k}" x="940" y="668" width="0" height="12"/>`).join('')}</g>
-      <text x="940" y="702" class="boxs">equal (1/${m.topK} each)</text>
-      <g class="weq">${Array.from({ length: m.topK }, (_, k) =>
-        `<rect x="${f(940 + k * 284 / m.topK, 1)}" y="708" width="${f(284 / m.topK - 1, 1)}" height="12"/>`).join('')}</g>
-      <text x="940" y="742" class="p">Top experts carry more of the output.</text>
-      <text x="940" y="760" class="p">Equal sum would just average the 8.</text>
-    </g>`;
+    <text x="896" y="476" class="boxs">weights sum to 1 &middot; output to next layer</text>`;
 }
 
 function renderMoe(m, s){
   $('moeScene').innerHTML = moeSceneHTML(m, s);
   $('moeModel').innerHTML = `${m.name} &middot; ${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared`;
+  $('moeCards').innerHTML = moeSideHTML(m, s);
   $('moeSrc').innerHTML = `${m.name} &middot; ${m.blocks} layers &middot; ${m.experts} routed + ${m.shared} shared experts &middot; ${m.topK} read per token`;
 }
 
@@ -949,11 +953,10 @@ function paintMoe(m, s){
     : '';
 
   let acc = 0;
-  document.querySelectorAll('#moeScene #wseg rect').forEach((r, k) => {
+  document.querySelectorAll('#wseg i').forEach((r, k) => {
     const t = R.top[k];
-    const w = P >= 1 ? 284 * t.w : 0;
-    r.setAttribute('x', f(940 + acc, 1));
-    r.setAttribute('width', f(w, 1));
+    const w = P >= 1 ? 100 * t.w : 0;
+    r.style.width = f(w, 2) + '%';
     acc += w;
   });
 
@@ -1012,6 +1015,7 @@ function showMoe(){
   }
   renderMoe(m, s);
   annotate($('moeScene'));
+  annotate($('moeSide'));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   state.moe.phase = still ? 2 : 0;
   state.moe.acc = 0;
@@ -1040,6 +1044,23 @@ function startMemoryAnim(){
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches){
     state.last = 0;
     state.raf = requestAnimationFrame(frame);
+  }
+}
+
+/* ------------------------------------------------------------ persistence */
+/* Selected model and MoE detail view survive a reload via localStorage. */
+const PREF_MODEL = 'mmu.model', PREF_VIEW = 'mmu.view';
+function savePrefs(){
+  try {
+    localStorage.setItem(PREF_MODEL, MODELS[state.mi].key);
+    localStorage.setItem(PREF_VIEW, state.view);
+  } catch (e) {}
+}
+function loadPrefs(){
+  try {
+    return { model: localStorage.getItem(PREF_MODEL), view: localStorage.getItem(PREF_VIEW) };
+  } catch (e) {
+    return { model: null, view: null };
   }
 }
 
