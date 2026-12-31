@@ -1263,13 +1263,14 @@ $('scene').addEventListener('keydown', (e) => {
   }
 });
 
-/* clicking a layer tile jumps the walk to that layer, paused at its router */
+/* clicking a layer tile jumps the walk to that layer, paused on its final
+   step so the selected experts and weights are shown right away */
 function gotoMoeLayer(l){
   const m = MODELS[state.mi], s = stats(m), st = state.moe;
   if (state.view !== 'moe' || !(l >= 0 && l < m.blocks)) return;
   setMoePaused(true);
   st.layer = l;
-  st.phase = 0;
+  st.phase = moeMaxPhase(m, l);
   paintMoe(m, s);
 }
 $('moeScene').addEventListener('click', (e) => {
