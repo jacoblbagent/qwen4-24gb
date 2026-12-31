@@ -549,8 +549,11 @@ function sceneA(m, s){
   const ramDef = s.cpuBlocks
     ? `${f(s.cpuGB, 2)} GB of weights in ${s.cpuBlocks} of the ${m.blocks} transformer layers: one tile per layer numbered by layer index, drawn across ${f(s.cpuGB / SYS.ram * 100, 0)}% of the 61 GB RAM. ${unit}`
     : `${m.blocks} layers all fit in VRAM, so nothing is offloaded to RAM.`;
-  const gpuUsed = s.gpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing';
-  const ramUsed = s.cpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing offloaded';
+  /* Weight totals sit beside the tank capacities; the right side of each row is the layer count. */
+  const gpuW = s.gpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB of weights</tspan>` : '';
+  const ramW = s.cpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB of weights</tspan>` : '';
+  const gpuUsed = s.gpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Layers in VRAM" data-tip-def="${s.gpuBlocks} of the ${m.blocks} transformer layers are in VRAM: one numbered tile each, tiles 0 to ${s.gpuBlocks - 1}. ${s.cpuBlocks ? `The other ${s.cpuBlocks} run from RAM.` : 'All layers fit in VRAM.'}">${s.gpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing';
+  const ramUsed = s.cpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Layers in RAM" data-tip-def="${s.cpuBlocks} of the ${m.blocks} transformer layers stay in system RAM: one numbered tile each, tiles ${s.gpuBlocks} to ${m.blocks - 1}.">${s.cpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing offloaded';
   const kv = m.kind === 'moe' && m.kvGB
     ? `<tspan class="term" tabindex="0" data-tip-title="KV cache" data-tip-def="Keys and values for the ${m.fullAttn} attention layers at 65,536 tokens, 8-bit (q8_0): ${f(m.kvGB, 1)} GB. The ${m.recurrent} recurrent layers keep a fixed state and no growing cache. ${unit}">KV cache ${f(m.kvGB, 1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention layers cache keys and values</tspan>`
     : m.recurrent
@@ -562,12 +565,12 @@ function sceneA(m, s){
     <text x="0" y="13" class="sec"><tspan class="num">01</tspan>  Weights in Memory</text>
     <text x="${W}" y="13" class="sec" text-anchor="end">${m.measured ? 'qwen4 split measured from ollama ps' : 'layer split modeled, same rule'} &middot; GB = 1024&sup3; bytes</text>
 
-    <text x="0" y="46" class="cap"><tspan class="lbl gpu">GPU</tspan> &middot; RTX 3090 &middot; 24 GB VRAM</text>
+    <text x="0" y="46" class="cap"><tspan class="lbl gpu">GPU</tspan> &middot; RTX 3090 &middot; 24 GB VRAM${gpuW ? ` &middot; ${gpuW}` : ''}</text>
     <text x="${W}" y="46" class="cap" text-anchor="end">${gpuUsed}</text>
     <rect x="0" y="54" width="${W}" height="52" fill="#f5f9f7" stroke="#1c6672" stroke-width="1.4"/>
     <g class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${gpuTiles}</g>
 
-    <text x="0" y="131" class="cap"><tspan class="lbl ram">CPU</tspan> &middot; 61 GB RAM</text>
+    <text x="0" y="131" class="cap"><tspan class="lbl ram">CPU</tspan> &middot; 61 GB RAM${ramW ? ` &middot; ${ramW}` : ''}</text>
     <text x="${W}" y="131" class="cap" text-anchor="end">${ramUsed}</text>
     <rect x="0" y="138" width="${W}" height="52" fill="#fcf4e9" stroke="#a4551a" stroke-width="1.4"/>
     <g class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${ramTiles}</g>
