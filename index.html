@@ -893,9 +893,9 @@ function moeSceneHTML(m, s){
     <rect class="mbox" id="moeRouteBox" x="880" y="92" width="340" height="484"/>
     <text x="896" y="124" class="boxt">Router</text>
     <text x="896" y="146" class="boxs">top-${m.topK} of ${m.experts} &middot; all ${m.experts} scores</text>
-    <text x="896" y="176" class="rcol noann">expert</text>
-    <text x="1140" y="176" class="rcol noann" text-anchor="end">score</text>
-    <text x="1204" y="176" class="rcol noann" text-anchor="end">weight</text>
+    <text x="896" y="176" class="rcol">expert</text>
+    <text x="1140" y="176" class="rcol" text-anchor="end">score</text>
+    <text x="1204" y="176" class="rcol" text-anchor="end">weight</text>
     ${topRows}
     <path class="rule" d="M896 490 H1204"/>
     <text id="moeTopSum" class="rsum noann" x="896" y="514"></text>
@@ -986,6 +986,9 @@ function paintMoe(m, s){
   if (renoEx) renoEx.textContent = P >= 1
     ? `${R.top[0].s.toFixed(3)} \u00f7 ${R.topSum.toFixed(3)} = ${R.top[0].w.toFixed(3)} (top expert)`
     : 'one linear projection per token';
+  /* the lines above are rewritten on every phase, so re-wrap glossary terms */
+  annotate(reno);
+  annotate(renoEx);
 
   let acc = 0;
   document.querySelectorAll('#wseg i').forEach((r, k) => {
