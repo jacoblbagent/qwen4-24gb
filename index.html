@@ -116,9 +116,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .weq rect{fill:#cdc7b5;stroke:var(--sheet);stroke-width:1}
 #moeScene .mcell rect{fill:#e9e3d4;stroke:#cbc4b1;stroke-width:1;transition:fill .2s linear,stroke .2s linear}
 #moeScene .mcell text{font-family:var(--mono);font-size:9px;fill:#79766a;text-anchor:middle}
-#moeScene .mcell.sel rect{fill:#b4531c;stroke:#7d3510}
+#moeScene .mcell.sel rect{fill:var(--gpu);stroke:#0e4b55}
 #moeScene .mcell.sel text{fill:#f4f1e8;font-weight:500}
-#moeScene .mcell.run rect{fill:#cf6a2a}
+#moeScene .mcell.run rect{fill:#2b8a97}
 #moeScene .mcell{cursor:pointer}
 #moeScene .mcell:hover rect{stroke:var(--red)}
 #moeScene .mcell.watch rect{stroke:var(--red);stroke-width:2}
@@ -957,13 +957,6 @@ function scoreHeat(t){
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-/* weighted-heat ramp: pale sand to deep burnt orange, t in 0..1 */
-function heatColor(t){
-  const a = [240, 222, 199], b = [138, 58, 18];
-  const c = a.map((v, k) => Math.round(v + (b[k] - v) * t));
-  return `rgb(${c[0]},${c[1]},${c[2]})`;
-}
-
 function paintMoe(m, s){
   const st = state.moe;
   const R = moeRoute(m, st.layer, st.token);
@@ -1018,15 +1011,16 @@ function paintMoe(m, s){
     g.classList.toggle('run', !!hit && P >= 2);
     g.classList.toggle('watch', i === st.watched);
     /* full 256-cell score heat on the grid, dimmed once the top-k are picked;
-       selected cells use the orange ramp by weight after the weighted sum */
+       selected cells use the same teal ramp by weight after the weighted sum */
     const cellRect = g.querySelector('rect');
     const cellText = g.querySelector('text');
     const rel = Math.min(1, R.scores[i] / maxS);
     if (P >= 3 && hit){
-      /* stretch the weight range across the 8 selected so contrast is strong */
-      const t = Math.pow((hit.w - topMinW) / spanW, 0.8);
-      cellRect.style.fill = heatColor(t);
-      cellText.style.fill = t > 0.4 ? '#f4f1e8' : '';
+      /* stretch the weight range across the 8 selected so contrast is strong,
+         with a teal floor so the weakest pick never reads as unselected */
+      const t = 0.35 + 0.65 * Math.pow((hit.w - topMinW) / spanW, 0.8);
+      cellRect.style.fill = scoreHeat(t);
+      cellText.style.fill = t > 0.55 ? '#f4f1e8' : '';
     } else if (hit){
       cellRect.style.fill = '';
       cellText.style.fill = '';
