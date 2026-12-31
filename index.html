@@ -220,8 +220,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* glossary */
 .gloss-btn{border:1px solid var(--ink);padding:2px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;line-height:1.3}
-#moePause,#moeBack,#moeStep{font-size:17px;line-height:1;padding:2px 9px;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px}
+#moePause,#moeBack,#moeStep,#moeSlower,#moeFaster{font-size:17px;line-height:1;padding:2px 9px;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px}
 .moe-ctl{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;margin:0 auto}
+/* speed controls sit offset to the right of the step controls */
+.moe-speed{display:inline-flex;align-items:center;gap:6px;margin-left:22px}
+.moe-speed-out{min-width:36px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink2)}
+#moeSlower[disabled],#moeFaster[disabled]{opacity:.35;pointer-events:none}
 .gloss-btn:hover{background:var(--ink);color:var(--sheet)}
 dialog.gloss{width:min(860px,calc(100vw - 28px));max-width:860px;max-height:min(80vh,760px);border:1.5px solid var(--ink);background:var(--sheet);color:var(--ink);padding:0;overflow:hidden}
 dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
@@ -343,6 +347,11 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
           <button class="gloss-btn" id="moeBack" type="button" aria-label="Step back one phase" title="Step back one phase (left arrow)">&larr;</button>
           <button class="gloss-btn" id="moePause" type="button" aria-label="Pause" title="Pause or resume (Space, or click the plate)">&#9208;</button>
           <button class="gloss-btn" id="moeStep" type="button" aria-label="Step forward one phase" title="Step forward one phase (right arrow)">&rarr;</button>
+          <span class="moe-speed" role="group" aria-label="Playback speed">
+            <button class="gloss-btn" id="moeSlower" type="button" aria-label="Slow down" title="Slow down the step playback">&minus;</button>
+            <span class="moe-speed-out" id="moeSpeedOut" aria-live="polite">1&times;</span>
+            <button class="gloss-btn" id="moeFaster" type="button" aria-label="Speed up" title="Speed up the step playback">+</button>
+          </span>
         </span>
       </div>
     </div>
@@ -457,7 +466,7 @@ function stats(m){
 }
 
 const state = { mi: 0, block: 12, token: 0, acc: 0, last: 0, raf: 0, gridBlock: -1, gridToken: -1,
-  view: 'memory', moeRaf: 0, moePaused: false,
+  view: 'memory', moeRaf: 0, moePaused: false, moeSpeed: 1,
   moe: { phase: 0, acc: 0, last: 0, layer: 12, token: 0, model: '',
     watched: null, watchHits: 0, watchPasses: 0, watchSeen: null } };
 
@@ -1029,8 +1038,11 @@ function paintMoe(m, s){
     strip.querySelectorAll('.ltile').forEach((g) => {
       const l = +g.dataset.l;
       g.classList.toggle('cur', l === st.layer);
+      /* a layer's route is computed when the token arrives at that layer,
+         so tiles ahead of the walk stay blank until they are reached */
+      const reached = l < st.layer || (l === st.layer && P >= 1);
       const exp = g.querySelector('.lexp');
-      if (exp) exp.textContent = `e${st.stripTop[l]}`;
+      if (exp) exp.textContent = reached ? `e${st.stripTop[l]}` : '';
     });
     const tokEl = $('stripToken');
     if (tokEl) tokEl.textContent = st.token;
@@ -1123,7 +1135,7 @@ function moeFrame(now){
   st.last = now;
   if (dt > 500) dt = 500;
   st.acc += dt;
-  if (st.acc >= 1800){
+  if (st.acc >= 1800 / state.moeSpeed){
     st.acc = 0;
     st.phase++;
     if (st.phase > moeMaxPhase(m, st.layer)){
@@ -1293,6 +1305,22 @@ function stepMoe(dir){
 }
 $('moeBack').addEventListener('click', () => stepMoe(-1));
 $('moeStep').addEventListener('click', () => stepMoe(1));
+
+/* playback speed for the moe walk: one step every 1800ms at 1x */
+const MOE_SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+function setMoeSpeed(i){
+  state.moeSpeed = MOE_SPEEDS[Math.max(0, Math.min(MOE_SPEEDS.length - 1, i))];
+  const idx = MOE_SPEEDS.indexOf(state.moeSpeed);
+  $('moeSpeedOut').textContent = `${state.moeSpeed}\u00D7`;
+  $('moeSlower').disabled = idx === 0;
+  $('moeFaster').disabled = idx === MOE_SPEEDS.length - 1;
+}
+function bumpMoeSpeed(dir){
+  setMoeSpeed(MOE_SPEEDS.indexOf(state.moeSpeed) + dir);
+}
+$('moeSlower').addEventListener('click', () => bumpMoeSpeed(-1));
+$('moeFaster').addEventListener('click', () => bumpMoeSpeed(1));
+setMoeSpeed(MOE_SPEEDS.indexOf(1));
 document.addEventListener('keydown', (e) => {
   if (state.view !== 'moe') return;
   if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
