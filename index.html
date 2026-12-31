@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* masthead */
 .mast{flex:0 0 auto;padding:10px 28px 7px;border-bottom:1.5px solid var(--ink)}
-.mast-top{display:flex;justify-content:space-between;align-items:center;gap:18px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink2)}
+.mast-top{display:flex;justify-content:space-between;align-items:center;gap:18px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;color:var(--ink2)}
 .mast-right{display:flex;align-items:center;gap:14px;min-width:0}
 .mast-mid{display:flex;align-items:baseline;gap:18px;margin-top:1px}
 .mast h1{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.14;margin:0;letter-spacing:-.01em;white-space:nowrap}
@@ -59,7 +59,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* toggle for the moe detail view, sits left of Glossary and matches its shape */
 .pill-toggle{
   border:1px solid var(--ink);padding:2px 8px;
-  font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;line-height:1.3;
+  font-family:var(--mono);font-size:10px;letter-spacing:.09em;line-height:1.3;
   white-space:nowrap;
 }
 .pill-toggle:hover{background:rgba(22,25,28,.06)}
@@ -127,7 +127,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   padding:18px 24px 12px;
 }
 #scene{display:block;width:100%;height:100%;min-height:0}
-.legend{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:7px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.legend{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:7px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink2)}
 .legend .sw{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border:1px solid var(--ink)}
 .legend .sw.gpu{background:var(--gpu-tint);border-color:var(--gpu)}
 .legend .sw.ram{background:var(--ram-tint);border-color:var(--ram)}
@@ -136,7 +136,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 /* spec sheet */
 .sheet{min-width:0;min-height:0;overflow:hidden;padding-top:2px}
-.sheet h2{font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);margin:0 0 5px;padding-bottom:4px;border-bottom:1px solid var(--ink)}
+.sheet h2{font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.12em;color:var(--ink);margin:0 0 5px;padding-bottom:4px;border-bottom:1px solid var(--ink)}
 .sheet h2:not(:first-child){margin-top:16px}
 .facts{margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:0 8px}
 .facts dt,.facts dd{padding:3px 0;border-bottom:1px solid var(--rule)}
@@ -175,13 +175,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #scene .zone{fill:var(--sheet);stroke:var(--ink);stroke-width:1.2}
 
 /* glossary */
-.gloss-btn{border:1px solid var(--ink);padding:2px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;line-height:1.3}
+.gloss-btn{border:1px solid var(--ink);padding:2px 8px;font-family:var(--mono);font-size:10px;letter-spacing:.09em;line-height:1.3}
 .gloss-btn:hover{background:var(--ink);color:var(--sheet)}
 dialog.gloss{width:min(860px,calc(100vw - 28px));max-width:860px;max-height:min(80vh,760px);border:1.5px solid var(--ink);background:var(--sheet);color:var(--ink);padding:0;overflow:hidden}
 dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
 .gloss-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;border-bottom:1.5px solid var(--ink)}
 .gloss-head h2{font-family:var(--serif);font-weight:600;font-size:22px;margin:0;letter-spacing:-.01em}
-.gloss-close{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;border:1px solid var(--ink);padding:2px 8px}
+.gloss-close{font-family:var(--mono);font-size:10px;letter-spacing:.09em;border:1px solid var(--ink);padding:2px 8px}
 .gloss-close:hover{background:var(--ink);color:var(--sheet)}
 .gloss-body{padding:0 18px 18px;overflow:auto;max-height:calc(min(80vh,760px) - 54px)}
 .gloss-search{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;padding:12px 0 8px;background:var(--sheet);border-bottom:1px solid var(--rule)}
@@ -191,7 +191,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
 }
 .gloss-search input::placeholder{color:var(--ink3)}
 .gloss-search input:focus{outline:none;border-color:var(--red);background:var(--paper)}
-.gloss-count{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+.gloss-count{font-family:var(--mono);font-size:10px;letter-spacing:.09em;color:var(--ink3)}
 .gloss-empty{margin:14px 0 0;font-size:12px;color:var(--ink2)}
 .gloss-body dl{margin:0;padding-top:6px;column-count:2;column-gap:26px}
 .gloss-body .gterm{break-inside:avoid;padding:8px 0 7px;border-bottom:1px solid var(--rule)}
@@ -204,7 +204,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
 #scene .term{text-decoration:none}
 #scene .term:hover,#scene .term:focus{fill:var(--red)}
 .tip{position:fixed;z-index:60;max-width:300px;background:var(--ink);color:var(--sheet);padding:8px 10px;font-size:11.5px;line-height:1.42;box-shadow:0 2px 10px rgba(0,0,0,.22);pointer-events:none}
-.tip b{display:block;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.09em;text-transform:uppercase;margin-bottom:3px;color:#b4b2a4}
+.tip b{display:block;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:.09em;margin-bottom:3px;color:#b4b2a4}
 .tip[hidden]{display:none}
 
 /* phone */
@@ -246,7 +246,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
           </button>
           <div class="model-menu" id="modelMenu" role="listbox" aria-label="Local Ollama models" hidden></div>
         </span>
-        <button class="pill-toggle" id="moeToggle" type="button" aria-pressed="false">MoE detail</button>
+        <button class="pill-toggle" id="moeToggle" type="button" aria-pressed="false">MoE Detail</button>
         <button class="gloss-btn" id="glossBtn" type="button" aria-haspopup="dialog" aria-controls="glossary">Glossary</button>
       </span>
     </div>
@@ -263,17 +263,17 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
              aria-label="The selected local model laid out across 24 GB of VRAM and 61 GB of RAM, with one token walking its layers and the expert routing inside a layer."></svg>
       </div>
       <div class="legend">
-        <span><i class="sw gpu"></i>GPU weights</span>
-        <span><i class="sw ram"></i>RAM weights</span>
-        <span><i class="sw tok"></i>token</span>
+        <span><i class="sw gpu"></i>GPU Weights</span>
+        <span><i class="sw ram"></i>RAM Weights</span>
+        <span><i class="sw tok"></i>Token</span>
         <span class="src" id="src"></span>
       </div>
     </section>
 
     <aside class="sheet">
-      <h2>Spec sheet</h2>
+      <h2>Spec Sheet</h2>
       <dl class="facts" id="facts"></dl>
-      <h2>Why it fits</h2>
+      <h2>Why It Fits</h2>
       <ol class="why" id="why"></ol>
     </aside>
   </main>
@@ -284,8 +284,8 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
            aria-label="One mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and a weighted sum of the 8 expert outputs."></svg>
     </div>
     <div class="legend">
-      <span><i class="sw gpu"></i>selected expert, read</span>
-      <span><i class="sw"></i>left in memory</span>
+      <span><i class="sw gpu"></i>Selected Expert, Read</span>
+      <span><i class="sw"></i>Left in Memory</span>
       <span class="src" id="moeSrc"></span>
       <button class="gloss-btn" id="moePause" type="button">Pause</button>
     </div>
@@ -537,7 +537,7 @@ function sceneA(m, s){
       : `KV cache on all ${m.fullAttn} attention layers`;
 
   return `<g>
-    <text x="0" y="13" class="sec"><tspan class="num">01</tspan>  WEIGHTS IN MEMORY</text>
+    <text x="0" y="13" class="sec"><tspan class="num">01</tspan>  Weights in Memory</text>
     <text x="${W}" y="13" class="sec" text-anchor="end">${m.measured ? 'qwen4 split measured from ollama ps' : 'layer split modeled, same rule'}</text>
 
     <text x="0" y="46" class="cap"><tspan class="lbl gpu">GPU</tspan> &middot; RTX 3090 &middot; 24 GB VRAM</text>
@@ -576,7 +576,7 @@ function sceneB(m, s){
     (s.cpuBlocks ? ` &middot; ${f(s.readGpu, 2)} GB VRAM + ${f(s.readRam, 2)} GB RAM` : ' &middot; all from VRAM');
 
   return `<g>
-    <text x="0" y="240" class="sec"><tspan class="num">02</tspan>  ONE TOKEN, LAYER BY LAYER</text>
+    <text x="0" y="240" class="sec"><tspan class="num">02</tspan>  One Token, Layer by Layer</text>
     <text x="${W}" y="240" class="sec" text-anchor="end">${m.blocks} layers &middot; ${s.gpuBlocks} in VRAM &middot; ${s.cpuBlocks} in RAM</text>
 
     ${tiles}
@@ -648,10 +648,10 @@ function sceneC(m, s){
   }
 
   return `<g>
-    <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  INSIDE ONE LAYER &mdash; ${moe ? 'MIXTURE OF EXPERTS' : 'DENSE'}</text>
+    <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  Inside One Layer &mdash; ${moe ? 'Mixture of Experts' : 'Dense'}</text>
     ${moe ? `<g class="expand" role="button" tabindex="0" aria-label="Open full-screen mixture of experts detail">
       <rect class="btn" x="${W - 92}" y="402" width="92" height="22"/>
-      <text x="${W - 46}" y="417" text-anchor="middle">FULL SCREEN</text>
+      <text x="${W - 46}" y="417" text-anchor="middle">Full Screen</text>
     </g>` : ''}
     ${body}
     ${right}
@@ -802,7 +802,7 @@ function moeSceneHTML(m, s){
   return `<defs>
       <marker id="marr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4b4f49"/></marker>
     </defs>
-    <text x="16" y="22" class="sec"><tspan class="num">04</tspan>  MIXTURE OF EXPERTS &mdash; ONE LAYER, ONE TOKEN</text>
+    <text x="16" y="22" class="sec"><tspan class="num">04</tspan>  Mixture of Experts &mdash; One Layer, One Token</text>
     <text x="1224" y="22" class="sec" text-anchor="end">${m.name} &middot; ${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared</text>
     <text id="moePhase" class="readout noann" x="16" y="50"></text>
     <text id="moeLayer" class="cap noann" x="1224" y="50" text-anchor="end"></text>
@@ -832,20 +832,20 @@ function moeSceneHTML(m, s){
     ${rows}
     <text x="896" y="476" class="boxs">weights sum to 1 &middot; output to next layer</text>
 
-    ${moeCard(16, 284, 'READ THIS LAYER', `${f(readLayerMB, 1)} MB`,
+    ${moeCard(16, 284, 'Read This Layer', `${f(readLayerMB, 1)} MB`,
       [`${m.topK} routed experts + ${m.shared} shared expert`,
        `${pct(m.topK / m.experts)} of the ${m.experts} routed experts`,
        `layer weights ${f(perLayer, 2)} GB of ${f(m.weightsGB, 2)} GB`])}
-    ${moeCard(324, 284, 'ROUTER', `${m.experts} scores`,
+    ${moeCard(324, 284, 'Router', `${m.experts} scores`,
       ['one linear projection per token',
        `softmax over all ${m.experts}, keep the top ${m.topK}`,
        'kept scores renormalized to weights'])}
-    ${moeCard(632, 284, 'WEIGHTED SUM', '&Sigma; weight &times; expert',
+    ${moeCard(632, 284, 'Weighted Sum', '&Sigma; weight &times; expert',
       ['each selected expert returns a hidden vector',
        'output = sum of weight &times; expert output',
        'added to the token; next layer'])}
     <g>
-      <text x="940" y="634" class="sec">WEIGHTED VS EQUAL</text>
+      <text x="940" y="634" class="sec">Weighted vs Equal</text>
       <line x1="940" y1="642" x2="1223" y2="642" stroke="#cbc4b1"/>
       <text x="940" y="662" class="boxs">weighted (this token)</text>
       <g id="wseg">${Array.from({ length: m.topK }, (_, k) =>
@@ -921,7 +921,7 @@ function paintMoe(m, s){
     const hit = topById.get(i);
     g.classList.toggle('sel', !!hit && P >= 1);
     g.classList.toggle('run', !!hit && P >= 2);
-    g.setAttribute('data-tip-title', `expert ${i}`);
+    g.setAttribute('data-tip-title', `Expert ${i}`);
     g.setAttribute('data-tip-def', hit
       ? `score ${hit.s.toFixed(3)} \u00b7 weight ${hit.w.toFixed(3)} \u00b7 rank ${hit.rank} of ${m.topK} \u00b7 read for this token`
       : `score ${R.scores[i].toFixed(3)} \u00b7 not in the top ${m.topK} \u00b7 left in memory`);
@@ -1081,7 +1081,7 @@ function filterGlossary(){
     g.hidden = !hit;
     if (hit) shown++;
   });
-  glossCount.textContent = q ? `${shown} of ${GLOSS_TERMS.length}` : `${GLOSS_TERMS.length} terms`;
+  glossCount.textContent = q ? `${shown} of ${GLOSS_TERMS.length} Terms` : `${GLOSS_TERMS.length} Terms`;
   glossEmpty.hidden = shown !== 0;
 }
 glossSearch.addEventListener('input', filterGlossary);
