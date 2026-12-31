@@ -38,17 +38,24 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .mast h1{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.14;margin:0;letter-spacing:-.01em;white-space:nowrap}
 .mast .sub{margin:0 0 0 auto;font-family:var(--mono);font-size:11.5px;color:var(--ink2);white-space:nowrap}
 
-/* model tabs */
-.tabs{flex:0 0 auto;display:flex;padding:0 28px;border-bottom:1px solid var(--rule)}
-.tab{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px;padding:6px 9px 5px;text-align:left;border-left:1px solid var(--rule)}
-.tab:last-child{border-right:1px solid var(--rule)}
-.tab:hover{background:rgba(22,25,28,.05)}
-.tab[aria-selected="true"]{background:var(--ink);color:var(--sheet)}
-.tab .k{font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:var(--ink3)}
-.tab[aria-selected="true"] .k{color:#8f9492}
-.tab .n{font-family:var(--mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab .s{font-family:var(--mono);font-size:10px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tab[aria-selected="true"] .s{color:#b4b2a4}
+/* model selector, sits in the masthead left of MoE detail */
+.model-pick{position:relative}
+.model-pick-btn{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;text-transform:none;color:var(--ink2);white-space:nowrap;padding:2px 2px;border-bottom:1px solid transparent}
+.model-pick-btn:hover,.model-pick-btn[aria-expanded="true"]{color:var(--ink);border-bottom-color:var(--rule)}
+.model-pick-btn .chev{width:0;height:0;border-left:3px solid transparent;border-right:3px solid transparent;border-top:4px solid var(--ink3);transition:transform .12s}
+.model-pick-btn:hover .chev{border-top-color:var(--ink)}
+.model-pick-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.model-menu{position:absolute;top:100%;right:0;margin-top:7px;z-index:50;min-width:270px;background:var(--sheet);border:1px solid var(--ink);box-shadow:0 4px 14px rgba(22,25,28,.16);text-transform:none;letter-spacing:0;font-family:var(--mono)}
+.model-menu[hidden]{display:none}
+.model-opt{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule)}
+.model-opt:last-child{border-bottom:0}
+.model-opt:hover{background:rgba(22,25,28,.05)}
+.model-opt[aria-selected="true"]{background:var(--ink);color:var(--sheet)}
+.model-opt .n{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:11px;white-space:nowrap}
+.model-opt .n .k{font-size:9px;letter-spacing:.12em;color:var(--ink3)}
+.model-opt[aria-selected="true"] .n .k{color:#8f9492}
+.model-opt .s{font-size:9.5px;color:var(--ink3);white-space:nowrap}
+.model-opt[aria-selected="true"] .s{color:#b4b2a4}
 /* toggle for the moe detail view, sits left of Glossary and matches its shape */
 .pill-toggle{
   border:1px solid var(--ink);padding:2px 8px;
@@ -210,8 +217,7 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
   .mast-mid{flex-wrap:wrap;gap:2px 12px}
   .mast h1{font-size:22px;white-space:normal}
   .mast .sub{margin-left:0;white-space:normal}
-  .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 14px}
-  .tab{border-left:0;border-bottom:1px solid var(--rule);min-width:0}
+  .model-menu{min-width:min(270px,calc(100vw - 28px))}
   .main{display:block;padding:10px 14px 14px}
   .plate{flex:none;padding:10px 10px 6px}
   #scene{height:auto}
@@ -234,6 +240,12 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
     <div class="mast-top">
       <span>Model Memory Usage</span>
       <span class="mast-right">
+        <span class="model-pick">
+          <button class="model-pick-btn" id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="modelMenu" aria-label="Select model">
+            <span id="modelBtnName"></span><span class="chev" aria-hidden="true"></span>
+          </button>
+          <div class="model-menu" id="modelMenu" role="listbox" aria-label="Local Ollama models" hidden></div>
+        </span>
         <button class="pill-toggle" id="moeToggle" type="button" aria-pressed="false">MoE detail</button>
         <button class="gloss-btn" id="glossBtn" type="button" aria-haspopup="dialog" aria-controls="glossary">Glossary</button>
       </span>
@@ -243,8 +255,6 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
       <p class="sub" id="sub"></p>
     </div>
   </header>
-
-  <div class="tabs" id="tabs" role="tablist" aria-label="Local Ollama models"></div>
 
   <main class="main" id="mainView">
     <section class="col">
@@ -384,35 +394,73 @@ const state = { mi: 0, block: 12, token: 0, acc: 0, last: 0, raf: 0, gridBlock: 
   view: 'memory', moeRaf: 0, moePaused: false,
   moe: { phase: 0, acc: 0, last: 0, layer: 12, token: 0, model: '' } };
 
-/* ------------------------------------------------------------------ tabs */
+/* ------------------------------------------------------- model selector */
 function renderTabs(){
-  const box = $('tabs');
-  const moeSel = state.view === 'moe';
   const tog = $('moeToggle');
-  if (tog) tog.setAttribute('aria-pressed', String(moeSel));
-  box.innerHTML = MODELS.map((m, i) => {
-    const sel = !moeSel && i === state.mi;
+  if (tog) tog.setAttribute('aria-pressed', String(state.view === 'moe'));
+  $('modelBtnName').textContent = MODELS[state.mi].name;
+  const menu = $('modelMenu');
+  menu.innerHTML = MODELS.map((m, i) => {
+    const sel = i === state.mi;
     const s = m.kind === 'moe'
       ? `MoE &middot; ${f(m.params, 1)}B &middot; ${f(m.active, 1)}B active`
       : `dense &middot; ${f(m.params, 1)}B`;
-    return `<button class="tab" role="tab" aria-selected="${sel}" data-mi="${i}" tabindex="${sel ? 0 : -1}">
-      <span class="k">${String(i + 1).padStart(2, '0')}</span>
-      <span class="n">${m.name}</span>
+    return `<button class="model-opt" role="option" aria-selected="${sel}" data-mi="${i}" tabindex="-1">
+      <span class="n">${m.name}<span class="k">${String(i + 1).padStart(2, '0')}</span></span>
       <span class="s">${s} &middot; ${f(m.sizeGB, 2)} GB</span>
     </button>`;
   }).join('');
-  box.querySelectorAll('.tab').forEach((b) => {
-    b.addEventListener('click', () => setModel(+b.dataset.mi));
-    b.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      e.preventDefault();
-      const d = e.key === 'ArrowRight' ? 1 : -1;
-      setModel((state.mi + d + MODELS.length) % MODELS.length);
-      const next = box.querySelector('.tab[aria-selected="true"]');
-      if (next) next.focus();
-    });
+  menu.querySelectorAll('.model-opt').forEach((b) => {
+    b.addEventListener('click', () => { closeModelMenu(); setModel(+b.dataset.mi); });
   });
 }
+
+function openModelMenu(){
+  renderTabs();
+  const menu = $('modelMenu'), btn = $('modelBtn');
+  menu.hidden = false;
+  menu.style.left = 'auto';
+  menu.style.right = '0';
+  /* keep the menu inside the viewport when the masthead wraps on narrow screens */
+  const pr = btn.parentElement.getBoundingClientRect();
+  const mw = menu.offsetWidth;
+  const left = Math.max(8, Math.min(pr.right - mw, innerWidth - 8 - mw));
+  if (left > pr.right - mw){ menu.style.right = 'auto'; menu.style.left = `${left - pr.left}px`; }
+  btn.setAttribute('aria-expanded', 'true');
+  const cur = menu.querySelector('.model-opt[aria-selected="true"]') || menu.firstElementChild;
+  if (cur) cur.focus();
+}
+
+function closeModelMenu(focusBtn){
+  const menu = $('modelMenu'), btn = $('modelBtn');
+  if (menu.hidden) return;
+  menu.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+  if (focusBtn) btn.focus();
+}
+
+$('modelBtn').addEventListener('click', () => {
+  if ($('modelMenu').hidden) openModelMenu(); else closeModelMenu();
+});
+$('modelMenu').addEventListener('keydown', (e) => {
+  const opts = [...$('modelMenu').querySelectorAll('.model-opt')];
+  const ix = opts.indexOf(document.activeElement);
+  if (e.key === 'Escape'){ e.preventDefault(); closeModelMenu(true); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault();
+    const d = e.key === 'ArrowDown' ? 1 : -1;
+    if (opts.length) opts[(ix + d + opts.length) % opts.length].focus();
+  } else if (e.key === 'Home' || e.key === 'End'){
+    e.preventDefault();
+    if (opts.length) (e.key === 'Home' ? opts[0] : opts[opts.length - 1]).focus();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!$('modelMenu').hidden && !e.target.closest('.model-pick')) closeModelMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('modelMenu').hidden) closeModelMenu(true);
+});
 
 /* ------------------------------------------------------------- spec sheet */
 function renderFacts(m, s){
@@ -981,7 +1029,7 @@ function setModel(i){
   state.last = 0;
   paintBlock(m, s, state.block);
 
-  [ $('facts'), $('why'), $('scene'), $('tabs'), $('sub'), $('src'), document.querySelector('.mast-top') ]
+  [ $('facts'), $('why'), $('scene'), $('modelMenu'), $('sub'), $('src'), document.querySelector('.mast-top') ]
     .forEach((el) => { if (el) annotate(el); });
 
   startMemoryAnim();
