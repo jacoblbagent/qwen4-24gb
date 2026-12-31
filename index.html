@@ -864,11 +864,11 @@ function moeSceneHTML(m, s){
      weight it becomes after dividing by the top-k score sum */
   let topRows = '';
   for (let k = 0; k < m.topK; k++){
-    const y = 196 + k * 26;
+    const y = 210 + k * 36;
     topRows += `<g class="rrow noann" data-k="${k}">` +
       `<text class="rre" x="896" y="${y + 4}"></text>` +
-      `<rect class="rrtrack" x="944" y="${y - 6}" width="104" height="10"/>` +
-      `<rect class="rrbar" data-k="${k}" x="944" y="${y - 6}" width="0" height="10"/>` +
+      `<rect class="rrtrack" x="944" y="${y - 8}" width="104" height="12"/>` +
+      `<rect class="rrbar" data-k="${k}" x="944" y="${y - 8}" width="0" height="12"/>` +
       `<text class="rrs" x="1140" y="${y + 4}" text-anchor="end"></text>` +
       `<text class="rrw" x="1204" y="${y + 4}" text-anchor="end"></text></g>`;
   }
@@ -890,21 +890,17 @@ function moeSceneHTML(m, s){
     ${cells}
     <text x="590" y="600" class="cap" text-anchor="middle">plus ${m.shared} shared expert: runs for every token, always read</text>
 
-    <rect class="mbox" id="moeRouteBox" x="880" y="92" width="340" height="392"/>
-    <text x="896" y="120" class="boxt">Router</text>
-    <text x="896" y="141" class="boxs">top-${m.topK} of ${m.experts} &middot; all ${m.experts} scores</text>
-    <text x="896" y="168" class="rcol noann">expert</text>
-    <text x="1140" y="168" class="rcol noann" text-anchor="end">score</text>
-    <text x="1204" y="168" class="rcol noann" text-anchor="end">weight</text>
+    <rect class="mbox" id="moeRouteBox" x="880" y="92" width="340" height="484"/>
+    <text x="896" y="124" class="boxt">Router</text>
+    <text x="896" y="146" class="boxs">top-${m.topK} of ${m.experts} &middot; all ${m.experts} scores</text>
+    <text x="896" y="176" class="rcol noann">expert</text>
+    <text x="1140" y="176" class="rcol noann" text-anchor="end">score</text>
+    <text x="1204" y="176" class="rcol noann" text-anchor="end">weight</text>
     ${topRows}
-    <path class="rule" d="M896 412 H1204"/>
-    <text id="moeTopSum" class="rsum noann" x="896" y="434"></text>
-    <text id="moeReno" class="boxs" x="896" y="454">top ${m.topK} scores renormalized to weights</text>
-    <text id="moeRenoEx" class="boxs" x="896" y="472">one linear projection per token</text>
-    <path class="arrow" d="M1050 490 V524" marker-end="url(#marr)"/>
-    <rect class="mbox" id="moeOutBox" x="880" y="530" width="340" height="46"/>
-    <text x="896" y="549" class="boxt">Next Layer</text>
-    <text x="896" y="566" class="boxs">output added to token vector &middot; next layer</text>`;
+    <path class="rule" d="M896 490 H1204"/>
+    <text id="moeTopSum" class="rsum noann" x="896" y="514"></text>
+    <text id="moeReno" class="boxs" x="896" y="536">top ${m.topK} scores renormalized to weights</text>
+    <text id="moeRenoEx" class="boxs" x="896" y="556">one linear projection per token</text>`;
 }
 
 function renderMoe(m, s){
@@ -1040,8 +1036,6 @@ function paintMoe(m, s){
 
   const sb = $('moeRouteBox');
   if (sb) sb.classList.toggle('done', P >= 3);
-  const ob = $('moeOutBox');
-  if (ob) ob.classList.toggle('done', P >= 3);
   paintWatch(m, R, selSet, P);
 }
 
