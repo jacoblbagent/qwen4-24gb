@@ -111,6 +111,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .mbar{fill:var(--gpu)}
 #moeScene .mwe,#moeScene .mwv{font-family:var(--mono);font-size:11.5px;fill:var(--ink)}
 #moeScene .mwv{fill:var(--ink2)}
+#scene .card{fill:#fffdf8;stroke:var(--rule);stroke-width:1}
 #scene .expand{cursor:pointer;outline:none}
 #scene .expand rect.btn{fill:var(--sheet);stroke:var(--ink);stroke-width:1}
 #scene .expand text{font-family:var(--mono);font-size:10px;letter-spacing:.09em;fill:var(--ink)}
@@ -366,7 +367,7 @@ const MODELS = [
 ];
 
 const SYS = { vram: 24, ram: 61, usable: 0.94 };   // GB
-const W = 1060;
+const W = 1008;
 
 const $ = (id) => document.getElementById(id);
 const f = (n, d) => Number(n).toFixed(d == null ? 1 : d);
@@ -535,29 +536,37 @@ function sceneA(m, s){
   const ramFillW = W * Math.min(1, s.cpuGB / SYS.ram);
   const gpuTiles = tileRow(0, gpuFillW, s.gpuBlocks, { y: 58, h: 44, fill: '#c6dedb', stroke: '#1c6672' });
   const ramTiles = tileRow(0, ramFillW, s.cpuBlocks, { y: 142, h: 44, fill: '#efd9bc', stroke: '#a4551a' });
-  const gpuUsed = s.gpuBlocks ? `${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} layers` : 'nothing';
-  const ramUsed = s.cpuBlocks ? `${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} layers` : 'nothing offloaded';
+  /* Units: GB is binary (1024^3 bytes) the way ollama ps prints it, and one
+     tile is one transformer layer. Every number in this card says so on hover. */
+  const unit = 'GB is binary, 1024^3 bytes, as ollama ps prints it.';
+  const gpuDef = `${f(s.gpuGB, 2)} GB of weights in ${s.gpuBlocks} of the ${m.blocks} transformer layers: one tile per layer, drawn across ${f(s.gpuGB / SYS.vram * 100, 0)}% of the 24 GB card. ${unit}`;
+  const ramDef = s.cpuBlocks
+    ? `${f(s.cpuGB, 2)} GB of weights in ${s.cpuBlocks} of the ${m.blocks} transformer layers: one tile per layer, drawn across ${f(s.cpuGB / SYS.ram * 100, 0)}% of the 61 GB RAM. ${unit}`
+    : `${m.blocks} layers all fit in VRAM, so nothing is offloaded to RAM.`;
+  const gpuUsed = s.gpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB loaded &middot; ${s.gpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing';
+  const ramUsed = s.cpuBlocks ? `<tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB loaded &middot; ${s.cpuBlocks} of ${m.blocks} layers</tspan>` : 'nothing offloaded';
   const kv = m.kind === 'moe' && m.kvGB
-    ? `KV cache ${f(m.kvGB, 1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention layers cache keys and values`
+    ? `<tspan class="term" tabindex="0" data-tip-title="KV cache" data-tip-def="Keys and values for the ${m.fullAttn} attention layers at 65,536 tokens, 8-bit (q8_0): ${f(m.kvGB, 1)} GB. The ${m.recurrent} recurrent layers keep a fixed state and no growing cache. ${unit}">KV cache ${f(m.kvGB, 1)} GB at 65,536 tokens (q8_0) &middot; only the ${m.fullAttn} attention layers cache keys and values</tspan>`
     : m.recurrent
       ? `KV cache only on the ${m.fullAttn} attention layers &middot; the ${m.recurrent} recurrent layers keep a fixed state`
       : `KV cache on all ${m.fullAttn} attention layers`;
 
-  return `<g>
+  return `<g transform="translate(26 8)">
+    <rect class="card" x="-14" y="-8" width="${W + 28}" height="232" rx="5"/>
     <text x="0" y="13" class="sec"><tspan class="num">01</tspan>  Weights in Memory</text>
-    <text x="${W}" y="13" class="sec" text-anchor="end">${m.measured ? 'qwen4 split measured from ollama ps' : 'layer split modeled, same rule'}</text>
+    <text x="${W}" y="13" class="sec" text-anchor="end">${m.measured ? 'qwen4 split measured from ollama ps' : 'layer split modeled, same rule'} &middot; GB = 1024&sup3; bytes</text>
 
     <text x="0" y="46" class="cap"><tspan class="lbl gpu">GPU</tspan> &middot; RTX 3090 &middot; 24 GB VRAM</text>
     <text x="${W}" y="46" class="cap" text-anchor="end">${gpuUsed}</text>
     <rect x="0" y="54" width="${W}" height="52" fill="#f5f9f7" stroke="#1c6672" stroke-width="1.4"/>
-    ${gpuTiles}
-    ${gpuFillW > 190 ? `<text x="13" y="85" class="tank">${f(s.gpuGB, 2)} GB of weights</text>` : ''}
+    <g class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${gpuTiles}</g>
+    ${gpuFillW > 190 ? `<text x="13" y="85" class="tank"><tspan class="term" tabindex="0" data-tip-title="Weights in VRAM" data-tip-def="${gpuDef}">${f(s.gpuGB, 2)} GB of weights</tspan></text>` : ''}
 
     <text x="0" y="131" class="cap"><tspan class="lbl ram">CPU</tspan> &middot; 61 GB RAM</text>
     <text x="${W}" y="131" class="cap" text-anchor="end">${ramUsed}</text>
     <rect x="0" y="138" width="${W}" height="52" fill="#fcf4e9" stroke="#a4551a" stroke-width="1.4"/>
-    ${ramTiles}
-    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">Nothing in RAM</text>` : (ramFillW > 190 ? `<text x="13" y="169" class="tank">${f(s.cpuGB, 2)} GB of weights</text>` : '')}
+    <g class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${ramTiles}</g>
+    ${s.cpuBlocks === 0 ? `<text x="13" y="169" class="cap">Nothing in RAM</text>` : (ramFillW > 190 ? `<text x="13" y="169" class="tank"><tspan class="term" tabindex="0" data-tip-title="Weights in RAM" data-tip-def="${ramDef}">${f(s.cpuGB, 2)} GB of weights</tspan></text>` : '')}
 
     <text x="0" y="212" class="kv">${kv}</text>
   </g>`;
@@ -575,14 +584,16 @@ function sceneB(m, s){
     const label = (tw >= 15 || i % 8 === 0)
       ? `<text x="${f(x + tw / 2)}" y="${y0 + th / 2 + 3.5}" text-anchor="middle" class="tnum${inGpu ? '' : ' r'}">${i}</text>`
       : '';
-    tiles += `<g class="tile" data-i="${i}">` +
+    tiles += `<g class="tile term" data-i="${i}" data-tip-title="Layer ${i} of ${m.blocks}" data-tip-def="One transformer layer, drawn as one tile. Its weights sit in ${inGpu ? 'VRAM' : 'RAM'} and make up ${f(m.weightsGB / m.blocks, 2)} GB of the model.">` +
       `<rect x="${f(x)}" y="${y0}" width="${f(tw)}" height="${th}" fill="${inGpu ? '#c6dedb' : '#efd9bc'}" stroke="${inGpu ? '#1c6672' : '#a4551a'}" stroke-width="1"/>` +
       label + `</g>`;
   }
-  const read = `${f(s.readGB, 2)} GB read per token = ${pct(s.readShare)} of ${f(m.weightsGB, 2)} GB` +
+  const readDef = `${f(s.readGB, 2)} GB read per token, ${pct(s.readShare)} of the ${f(m.weightsGB, 2)} GB in the model: ${f(m.active, 1)}B of ${f(m.params, 1)}B parameters are read. Read is per token, so a dense model reads all its weights every token. GB is binary, 1024^3 bytes, as ollama ps prints it.`;
+  const read = `<tspan class="term" tabindex="0" data-tip-title="Read per token" data-tip-def="${readDef}">${f(s.readGB, 2)} GB read per token = ${pct(s.readShare)}</tspan> of ${f(m.weightsGB, 2)} GB` +
     (s.cpuBlocks ? ` &middot; ${f(s.readGpu, 2)} GB VRAM + ${f(s.readRam, 2)} GB RAM` : ' &middot; all from VRAM');
 
-  return `<g>
+  return `<g transform="translate(26 30)">
+    <rect class="card" x="-14" y="222" width="${W + 28}" height="184" rx="5"/>
     <text x="0" y="240" class="sec"><tspan class="num">02</tspan>  One Token, Layer by Layer</text>
     <text x="${W}" y="240" class="sec" text-anchor="end">${m.blocks} layers &middot; ${s.gpuBlocks} in VRAM &middot; ${s.cpuBlocks} in RAM</text>
 
@@ -654,7 +665,8 @@ function sceneC(m, s){
       <text x="${x}" y="617" class="stat">100% of the weights read per token</text>`;
   }
 
-  return `<g>
+  return `<g transform="translate(26 62)">
+    <rect class="card" x="-14" y="394" width="${W + 28}" height="238" rx="5"/>
     <text x="0" y="420" class="sec"><tspan class="num">03</tspan>  Inside One Layer &mdash; ${moe ? 'Mixture of Experts' : 'Dense'}</text>
     ${moe ? `<g class="expand" role="button" tabindex="0" aria-label="Open full-screen mixture of experts detail">
       <rect class="btn" x="${W - 92}" y="402" width="92" height="22"/>
