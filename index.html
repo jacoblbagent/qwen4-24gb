@@ -97,6 +97,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #moeScene .mcell.sel rect{fill:var(--gpu);stroke:#0e4b55}
 #moeScene .mcell.sel text{fill:#f4f1e8;font-weight:500}
 #moeScene .mcell.run rect{fill:#2b8a97}
+#moeScene .mcell{cursor:help}
 #moeScene .mcell:hover rect{stroke:var(--red)}
 #moeScene .mtrack{fill:#efe9da}
 #moeScene .mbar{fill:var(--gpu)}
@@ -736,7 +737,7 @@ function moeSceneHTML(m, s){
     const x = 360 + (i % 16) * 29;
     const y = 104 + Math.floor(i / 16) * 29;
     cells += `<g class="mcell" data-i="${i}"><rect x="${x}" y="${y}" width="25" height="25" rx="2"/>` +
-      `<text x="${x + 12.5}" y="${y + 15.6}" text-anchor="middle">${i}</text><title></title></g>`;
+      `<text x="${x + 12.5}" y="${y + 15.6}" text-anchor="middle">${i}</text></g>`;
   }
 
   let rows = '';
@@ -872,12 +873,11 @@ function paintMoe(m, s){
     const hit = topById.get(i);
     g.classList.toggle('sel', !!hit && P >= 1);
     g.classList.toggle('run', !!hit && P >= 2);
-    const tt = g.querySelector('title');
-    if (tt){
-      tt.textContent = hit
-        ? `expert ${i} \u00b7 score ${hit.s.toFixed(3)} \u00b7 weight ${hit.w.toFixed(3)} \u00b7 read`
-        : `expert ${i} \u00b7 not routed \u00b7 left in memory`;
-    }
+    g.setAttribute('data-tip-title', `expert ${i}`);
+    g.setAttribute('data-tip-def', hit
+      ? `score ${hit.s.toFixed(3)} \u00b7 weight ${hit.w.toFixed(3)} \u00b7 rank ${hit.rank} of ${m.topK} \u00b7 read for this token`
+      : `score ${R.scores[i].toFixed(3)} \u00b7 not in the top ${m.topK} \u00b7 left in memory`);
+    if (tipFor === g) showTip(g);
   });
 
   const maxW = Math.max(...R.top.map((t) => t.w));
@@ -1193,13 +1193,15 @@ let tipFor = null, tipPinned = null, tipLine = null;
 
 function showTip(el){
   const dt = el.getAttribute('data-dt');
-  if (!dt || !GLOSSARY[dt]) return;
+  const title = dt && GLOSSARY[dt] ? dt : el.getAttribute('data-tip-title');
+  const def = dt && GLOSSARY[dt] ? GLOSSARY[dt] : el.getAttribute('data-tip-def');
+  if (!title || !def) return;
   if (tipLine) tipLine.setAttribute('stroke', '#7d7d70');
   tipFor = el;
   tipLine = el.__uline || null;
   if (tipLine) tipLine.setAttribute('stroke', '#a3241a');
-  tipTitle.textContent = dt;
-  tipDef.textContent = GLOSSARY[dt];
+  tipTitle.textContent = title;
+  tipDef.textContent = def;
   tipEl.hidden = false;
   const r = el.getBoundingClientRect();
   const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
@@ -1217,7 +1219,7 @@ function hideTip(){
   tipLine = null;
   tipEl.hidden = true;
 }
-const termFrom = (e) => (e.target && e.target.closest ? e.target.closest('.term') : null);
+const termFrom = (e) => (e.target && e.target.closest ? e.target.closest('.term, .mcell') : null);
 
 document.addEventListener('mouseover', (e) => {
   const t = termFrom(e);
