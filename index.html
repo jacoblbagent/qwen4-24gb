@@ -1020,14 +1020,13 @@ function paintMoe(m, s){
          with a teal floor so the weakest pick never reads as unselected */
       const t = 0.35 + 0.65 * Math.pow((hit.w - topMinW) / spanW, 0.8);
       cellRect.style.fill = scoreHeat(t);
-      cellText.style.fill = t > 0.55 ? '#f4f1e8' : '';
-    } else if (hit){
-      cellRect.style.fill = '';
-      cellText.style.fill = '';
+      cellText.style.fill = t > 0.55 ? '#f4f1e8' : '#79766a';
     } else {
-      const t = P === 0 ? 0.16 + 0.84 * Math.pow(rel, 1.5) : 0.06 + 0.34 * Math.pow(rel, 1.5);
+      /* full score heat holds on all 256 cells through the first three phases,
+         so the grid only changes color once, when the weight ramp arrives */
+      const t = 0.16 + 0.84 * Math.pow(rel, 1.5);
       cellRect.style.fill = scoreHeat(t);
-      cellText.style.fill = t > 0.5 ? '#f4f1e8' : '';
+      cellText.style.fill = t > 0.5 ? '#f4f1e8' : '#79766a';
     }
     g.setAttribute('data-tip-title', `Expert ${i}`);
     g.setAttribute('data-tip-def', hit
