@@ -68,8 +68,16 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .pill-toggle[aria-pressed="true"]:hover{background:#17545e}
 
 /* moe detail view */
-.moe-view{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 28px 8px}
+.moe-view{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding:12px 28px 8px}
 .moe-view[hidden],.main[hidden]{display:none}
+.moe-col{min-width:0;min-height:0;display:flex;flex-direction:column}
+.moe-side{min-width:0;min-height:0;overflow:hidden;padding-top:2px}
+.moe-side .num{color:var(--red)}
+.moe-model{margin:0;font-family:var(--mono);font-size:10.5px;line-height:1.55;color:var(--ink2)}
+/* live readout: phase line and layer/token counter under a hairline */
+.moe-status{margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:6px}
+.moe-phase{margin:0;font-family:var(--mono);font-size:11px;line-height:1.5;color:var(--ink)}
+.moe-layer{margin:0;font-family:var(--mono);font-size:10.5px;color:var(--ink2)}
 .moe-plate{
   flex:1 1 auto;min-height:0;display:flex;
   border:1.5px solid var(--ink);background-color:var(--sheet);
@@ -223,9 +231,10 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
   .main{display:block;padding:10px 14px 14px}
   .plate{flex:none;padding:10px 10px 6px}
   #scene{height:auto}
-  .moe-view{padding:10px 14px 14px}
+  .moe-view{display:block;padding:10px 14px 14px}
   .moe-plate{flex:none;padding:8px}
   #moeScene{height:auto}
+  .moe-side{margin-top:14px;overflow:visible}
   .legend .src{margin-left:0;text-align:left}
   .sheet{margin-top:14px;overflow:visible}
   .gloss-body dl{column-count:1}
@@ -281,16 +290,26 @@ dialog.gloss::backdrop{background:rgba(22,25,28,.45)}
   </main>
 
   <section class="moe-view" id="moeView" hidden>
-    <div class="moe-plate">
-      <svg id="moeScene" viewBox="0 0 1240 800" preserveAspectRatio="xMidYMid meet" role="img"
-           aria-label="One mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and a weighted sum of the 8 expert outputs."></svg>
+    <div class="moe-col">
+      <div class="moe-plate">
+        <svg id="moeScene" viewBox="0 56 1240 744" preserveAspectRatio="xMidYMid meet" role="img"
+             aria-label="One mixture-of-experts layer in detail: a router scoring all 256 experts, a 16 by 16 grid of experts with the top 8 selected, and a weighted sum of the 8 expert outputs."></svg>
+      </div>
+      <div class="legend">
+        <span><i class="sw gpu"></i>Selected Expert, Read</span>
+        <span><i class="sw"></i>Left in Memory</span>
+        <span class="src" id="moeSrc"></span>
+        <button class="gloss-btn" id="moePause" type="button">Pause</button>
+      </div>
     </div>
-    <div class="legend">
-      <span><i class="sw gpu"></i>Selected Expert, Read</span>
-      <span><i class="sw"></i>Left in Memory</span>
-      <span class="src" id="moeSrc"></span>
-      <button class="gloss-btn" id="moePause" type="button">Pause</button>
-    </div>
+    <aside class="sheet moe-side">
+      <h2><span class="num">04</span> Mixture of Experts &mdash; One Layer, One Token</h2>
+      <p class="moe-model" id="moeModel"></p>
+      <div class="moe-status">
+        <p class="moe-phase" id="moePhase"></p>
+        <p class="moe-layer" id="moeLayer"></p>
+      </div>
+    </aside>
   </section>
 </div>
 
@@ -829,11 +848,6 @@ function moeSceneHTML(m, s){
   return `<defs>
       <marker id="marr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#4b4f49"/></marker>
     </defs>
-    <text x="16" y="22" class="sec"><tspan class="num">04</tspan>  Mixture of Experts &mdash; One Layer, One Token</text>
-    <text x="1224" y="22" class="sec" text-anchor="end">${m.name} &middot; ${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared</text>
-    <text id="moePhase" class="readout noann" x="16" y="50"></text>
-    <text id="moeLayer" class="cap noann" x="1224" y="50" text-anchor="end"></text>
-
     <rect class="mbox" x="16" y="176" width="300" height="316"/>
     <text x="32" y="200" class="boxt">router</text>
     <text x="32" y="220" class="boxs">top-${m.topK} of ${m.experts}</text>
@@ -887,6 +901,7 @@ function moeSceneHTML(m, s){
 
 function renderMoe(m, s){
   $('moeScene').innerHTML = moeSceneHTML(m, s);
+  $('moeModel').innerHTML = `${m.name} &middot; ${m.experts} routed &middot; top ${m.topK} &middot; ${m.shared} shared`;
   $('moeSrc').innerHTML = `${m.name} &middot; ${m.blocks} layers &middot; ${m.experts} routed + ${m.shared} shared experts &middot; ${m.topK} read per token`;
 }
 
