@@ -1034,6 +1034,7 @@ function openMoe(){
   $('moeView').hidden = false;
   renderTabs();
   showMoe();
+  savePrefs();
 }
 
 function startMemoryAnim(){
@@ -1096,6 +1097,7 @@ function setModel(i){
     .forEach((el) => { if (el) annotate(el); });
 
   startMemoryAnim();
+  savePrefs();
 }
 
 /* pill toggle: MoE detail on/off */
@@ -1359,7 +1361,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip();
 window.addEventListener('resize', hideTip);
 window.addEventListener('scroll', hideTip, true);
 
-setModel(0);
+/* restore the last selected model and view, falling back to the first model */
+(() => {
+  const p = loadPrefs();
+  const ix = MODELS.findIndex((m) => m.key === p.model);
+  const mi = ix >= 0 ? ix : 0;
+  state.mi = mi;
+  if (p.view === 'moe' && MODELS[mi].kind === 'moe') openMoe();
+  else setModel(mi);
+})();
 </script>
 </body>
 </html>
